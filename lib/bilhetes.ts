@@ -55,9 +55,13 @@ function inicioDoDia(agora: Date): Date {
 }
 
 const FALAS_0112 = [
-  "deixei um bilhete debaixo do seu travesseiro. não esse. o outro.",
-  "não adianta rasgar.",
-  "eu tenho as outras metades.",
+  "guardei um lugar para você na mesa do porão",
+  "sua letra está ficando parecida com a minha",
+  "não conte ao doutor dos sonhos com a seca",
+  "você rasgou o último. eu escrevo de novo. tenho tempo",
+  "trouxe água para você. ninguém mais sobe a serra com água",
+  "olhe as suas mãos. estão frias?",
+  "o frasco está pronto. falta a sua voz",
 ];
 
 /** O 0112 deixa um bilhete por dia, depois das 03:17, para quem aceitou o convívio dele. */

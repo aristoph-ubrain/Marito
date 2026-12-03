@@ -3,6 +3,10 @@ import { erro, json, opcoes, pacienteParaApp, prontuarioDoPedido, SEM_TOKEN } fr
 import { revelaAlaZero } from "@/lib/habilidades";
 import { sincronizarPaciente } from "@/lib/jogo";
 import { listarMissoesPublicadas } from "@/lib/ordens";
+import { CAPITULOS, capituloLiberado } from "@/lib/capitulos";
+import { letraDa, listarPaginas, personalizar, ULTIMA, VERSO } from "@/lib/diario";
+import { listarEntidades } from "@/lib/entidades";
+import { diaBrasilia } from "@/lib/regras";
 
 export const OPTIONS = opcoes;
 
@@ -19,7 +23,14 @@ function nomeSecreto(nome: string, nivel: number) {
 export async function GET(req: Request) {
   const prontuario = await prontuarioDoPedido(req);
   if (!prontuario) return SEM_TOKEN();
-  const [p, alas, missoes] = await Promise.all([sincronizarPaciente(prontuario), listarAlas(), listarMissoesPublicadas()]);
+  const [p, alas, missoes, cap, paginas, reduzidos] = await Promise.all([
+    sincronizarPaciente(prontuario),
+    listarAlas(),
+    listarMissoesPublicadas(),
+    capituloLiberado(),
+    listarPaginas(),
+    listarEntidades(),
+  ]);
   if (!p) return erro("Paciente não encontrado.", 404);
 
   const ve = revelaAlaZero(p.atributos);
@@ -34,6 +45,8 @@ export async function GET(req: Request) {
       interditada: a.situacao === "interditada",
       secreta: !!a.secreta,
       acessivel,
+      capitulo: a.capitulo ?? 1,
+      aguardando: !!a.aguardando,
       ocorrencias: escondida ? ["Registro inexistente."] : a.ocorrencias,
       missoes: a.secreta ? null : missoes.filter((m) => m.local === a.nome).length,
     };
@@ -41,11 +54,33 @@ export async function GET(req: Request) {
   // Missões da ala secreta só aparecem para quem já tem acesso.
   const secretas = new Set(alas.filter((a) => a.secreta && !alaAcessivel(a, p.nivel)).map((a) => a.nome));
 
+  // Papéis: só o texto das páginas que o paciente já tem (a última entrada, com as 12).
+  const tem = new Set(p.paginas.map((x) => x.n));
+  if (tem.size >= ULTIMA - 1) tem.add(ULTIMA);
+  const [d, m, a] = diaBrasilia(new Date()).split("-").reverse();
+  const hoje = `${d}/${m}/${a}`;
+  const nome = p.nome.split(" ")[0];
+  const papeis = paginas
+    .filter((x) => tem.has(x.n))
+    .map((x) => ({
+      n: x.n,
+      data: personalizar(x.data, nome, hoje),
+      area: x.area,
+      texto: personalizar(x.texto, nome, hoje),
+      letra: letraDa(x.n),
+      verso: VERSO[x.n] ?? null,
+    }));
+  // Reduzidos: todos com nome e raridade; a fala só de quem já foi queimado.
+  const sais = reduzidos.map((r) => ({ id: r.id, nome: r.nome, raridade: r.raridade, descricao: r.descricao, fala: p.entidades[r.id] ? r.fala : null }));
+
   return json({
     ok: true,
     agora: Date.now(),
     paciente: pacienteParaApp(p),
     missoes: missoes.filter((m) => !secretas.has(m.local)),
     areas,
+    capitulo: { atual: cap, lista: CAPITULOS.map(({ n, titulo, anos, circular }) => ({ n, titulo, anos, circular, liberado: n <= cap })) },
+    papeis,
+    sais,
   });
 }

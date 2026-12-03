@@ -1,5 +1,7 @@
 import { MongoBulkWriteError } from "mongodb";
 import { banco, umaVez } from "./db";
+import { capituloDaArea } from "./capitulos-base";
+import { capituloLiberado } from "./capitulos";
 
 /**
  * Áreas do hospital (no código e no banco continuam se chamando "alas").
@@ -14,18 +16,21 @@ export type Ala = {
   ordem: number;
   secreta?: boolean;
   ocorrencias: string[];
+  /** Preenchidos ao listar: capítulo da área e se ele ainda não foi liberado. */
+  capitulo?: number;
+  aguardando?: boolean;
 };
 
 const PADRAO: Ala[] = [
-  { id: "R", nome: "RECEPÇÃO", sub: "Entrada · Triagem", nivel: 1, situacao: "liberada", ordem: 1, ocorrencias: ["O livro de visitas tem uma assinatura de 1998 com a tinta ainda úmida."] },
-  { id: "F", nome: "FARMÁCIA", sub: "Medicação controlada", nivel: 1, situacao: "liberada", ordem: 2, ocorrencias: ["03:05 — Contagem de frascos não confere."] },
-  { id: "E", nome: "REFEITÓRIO", sub: "Refeições · Cozinha", nivel: 1, situacao: "liberada", ordem: 3, ocorrencias: ["02:40 — Máquina do refeitório ligou sozinha."] },
-  { id: "D", nome: "DORMITÓRIO", sub: "Leitos dos internos", nivel: 1, situacao: "liberada", ordem: 4, ocorrencias: ["Um paciente acordado às 03:17. Ninguém sabe dizer qual."] },
-  { id: "I", nome: "INTERNAÇÃO", sub: "Observação · Isolamento", nivel: 1, situacao: "liberada", ordem: 5, ocorrencias: ["Câmera 4 sem sinal por 11 minutos."] },
-  { id: "K", nome: "CONSULTÓRIO", sub: "Atendimento · Salas 1 a 4", nivel: 2, situacao: "liberada", ordem: 6, ocorrencias: ["Consultório 4 agendado para paciente sem prontuário."] },
-  { id: "S", nome: "SUBSOLO", sub: "Lavanderia · Caldeira", nivel: 2, situacao: "liberada", ordem: 7, ocorrencias: ["Elevador de serviço parou no -2. O prédio não tem -2."] },
-  { id: "C", nome: "ALA C", sub: "Interditada desde 1998", nivel: 3, situacao: "liberada", ordem: 8, ocorrencias: ["Luz acesa no 2º andar.", "Acesso liberado pelo sistema. Nenhum funcionário assinou."] },
-  { id: "P", nome: "CAPELA", sub: "Desativada · Uso proibido", nivel: 5, situacao: "interditada", ordem: 9, ocorrencias: ["Velas encontradas acesas na segunda-feira."] },
+  { id: "R", nome: "RECEPÇÃO", sub: "Entrada · Triagem", nivel: 1, situacao: "liberada", ordem: 1, ocorrencias: ["Placa da doação assinada C. B. A tinta não desbota."] },
+  { id: "F", nome: "FARMÁCIA", sub: "Medicação controlada", nivel: 2, situacao: "liberada", ordem: 2, ocorrencias: ["03:05 — Contagem de frascos não confere. Há um a mais, sem rótulo."] },
+  { id: "E", nome: "REFEITÓRIO", sub: "Refeições · Cozinha", nivel: 1, situacao: "liberada", ordem: 3, ocorrencias: ["02:40 — A torneira do refeitório abriu sozinha. A água saiu azulada."] },
+  { id: "D", nome: "DORMITÓRIO", sub: "Leitos dos internos", nivel: 1, situacao: "liberada", ordem: 4, ocorrencias: ["Às 03:17 alguém pediu pouso no Dormitório. Já estava internado."] },
+  { id: "I", nome: "INTERNAÇÃO", sub: "Observação · Isolamento", nivel: 1, situacao: "liberada", ordem: 5, ocorrencias: ["Câmera 4 sem sinal por 11 minutos. Na volta, um vulto contando os leitos."] },
+  { id: "K", nome: "CONSULTÓRIO", sub: "Atendimento · Salas 1 a 4", nivel: 2, situacao: "liberada", ordem: 6, ocorrencias: ["Consultório 4 reservado para o Dr. Teodoro Prado. Último registro dele: 1974."] },
+  { id: "S", nome: "SUBSOLO", sub: "Lavanderia · Caldeira", nivel: 4, situacao: "liberada", ordem: 7, ocorrencias: ["Elevador de serviço parou no -2. O prédio não tem -2."] },
+  { id: "C", nome: "ALA C", sub: "Fechada desde 1974", nivel: 4, situacao: "liberada", ordem: 8, ocorrencias: ["Cheiro de palha e de caixote novo no 2º andar.", "Acesso liberado pelo sistema. Nenhum funcionário assinou."] },
+  { id: "P", nome: "CAPELA", sub: "Desativada · Uso proibido", nivel: 6, situacao: "liberada", ordem: 9, ocorrencias: ["Velas encontradas acesas na segunda-feira."] },
   { id: "X", nome: "ALA ZERO", sub: "Sem registro na planta oficial", nivel: 8, situacao: "liberada", ordem: 10, secreta: true, ocorrencias: ["Registro inexistente."] },
 ];
 
@@ -105,10 +110,15 @@ async function colecao() {
 }
 
 export async function listarAlas(): Promise<Ala[]> {
-  return (await colecao()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray();
+  const [alas, cap] = await Promise.all([(await colecao()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray(), capituloLiberado()]);
+  return alas.map((a) => {
+    const capitulo = capituloDaArea(a.nome);
+    return { ...a, capitulo, aguardando: capitulo > cap };
+  });
 }
 
-export const alaAcessivel = (a: Ala, nivel: number) => a.situacao === "liberada" && nivel >= a.nivel;
+/** Área aberta para o paciente: liberada, do capítulo já liberado e com o nível exigido. */
+export const alaAcessivel = (a: Ala, nivel: number) => a.situacao === "liberada" && !a.aguardando && nivel >= a.nivel;
 
 export async function salvarConfigAlas(config: { id: string; nivel: number; situacao: Ala["situacao"] }[]) {
   const col = await colecao();

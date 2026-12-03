@@ -15,21 +15,23 @@ import {
   PONTOS_POR_NIVEL,
 } from "./regras";
 import { CHAVES } from "./atributos";
-import { CHANCE_PAGINA, proximaPagina } from "./diario-base";
+import { CAPITULO_PAGINA, CHANCE_PAGINA, proximaPagina } from "./diario-base";
+import { capituloLiberado } from "./capitulos";
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
 import { automacaoLiberada, chanceDobro, distribuirPorPlano, resumoDistribuicao, tetoOfflineMin } from "./habilidades";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
-export type Contexto = { paginasPorArea: Record<string, number[]> };
+export type Contexto = { paginasPorArea: Record<string, number[]>; capitulo: number };
 let cacheContexto: { em: number; ctx: Contexto } | null = null;
 export async function contextoJogo(): Promise<Contexto> {
-  if (cacheContexto && Date.now() - cacheContexto.em < 60_000) return cacheContexto.ctx;
-  const ctx = { paginasPorArea: await paginasPorArea() };
+  const capitulo = await capituloLiberado(); // tem cache próprio (curto): o capítulo novo vale logo
+  if (cacheContexto && Date.now() - cacheContexto.em < 60_000) return { ...cacheContexto.ctx, capitulo };
+  const ctx = { paginasPorArea: await paginasPorArea(), capitulo };
   cacheContexto = { em: Date.now(), ctx };
   return ctx;
 }
-const SEM_CONTEXTO: Contexto = { paginasPorArea: {} };
+const SEM_CONTEXTO: Contexto = { paginasPorArea: {}, capitulo: 1 };
 
 export type Mudanca = { set: Partial<Paciente>; historico?: NovoRegistro[]; depois?: () => Promise<void> };
 export type ResultadoMudanca = Mudanca | { erro: string } | null; // null = nada a mudar
@@ -147,16 +149,16 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
     }
     historico.push(...g.registros);
 
-    // Diário, em ordem: só a próxima página que falta pode ser achada, e só numa ordem da área dela (1% de chance).
+    // Papéis, em ordem: só a próxima página que falta, do capítulo já liberado, numa ordem da área dela (1% de chance).
     const proxima = proximaPagina(paginas.map((x) => x.n));
-    if (proxima && em.ala && (ctx.paginasPorArea[em.ala] ?? []).includes(proxima) && Math.random() < CHANCE_PAGINA) {
+    if (proxima && (CAPITULO_PAGINA[proxima] ?? 1) <= ctx.capitulo && em.ala && (ctx.paginasPorArea[em.ala] ?? []).includes(proxima) && Math.random() < CHANCE_PAGINA) {
       const n = proxima;
       paginas = [...paginas, { n, em: fim, area: em.ala!, os: em.codigo }];
       paginaNova = n;
-      historico.push({ em: new Date(fim.getTime() + 2), tipo: "ac", codigo: `DI-${dois(n)}`, texto: `Página ${dois(n)} de um diário encontrada (${em.ala}).` });
+      historico.push({ em: new Date(fim.getTime() + 2), tipo: "ac", codigo: `DI-${dois(n)}`, texto: `Página ${dois(n)} dos papéis de Cosme Barbosa encontrada (${em.ala}).` });
     }
 
-    // Lua Negra: 1% por ordem concluída, em qualquer área. Agrupada por dia no histórico.
+    // Frasco de sais (campo "luas"): 1% por ordem concluída, em qualquer área. Agrupado por dia no histórico.
     if (Math.random() < CHANCE_LUA) {
       luas += 1;
       luasNovas += 1;
@@ -164,7 +166,7 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
       if (luaReg && luaDia === dia) Object.assign(luaReg, { em: fim, vezes: (luaReg.vezes ?? 1) + 1 });
       else {
         luaDia = dia;
-        historico.push((luaReg = { em: new Date(fim.getTime() + 3), tipo: "ac", codigo: "LN", texto: "Uma Lua Negra entre os papéis de uma ordem.", vezes: 1 }));
+        historico.push((luaReg = { em: new Date(fim.getTime() + 3), tipo: "ac", codigo: "LN", texto: "Um frasco de pó azulado entre os papéis de uma ordem.", vezes: 1 }));
       }
     }
 

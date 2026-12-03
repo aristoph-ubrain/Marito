@@ -488,7 +488,7 @@ export async function lerPaginaNova(): Promise<Resposta> {
 /* ---------- Entidades (Lua Negra) ---------- */
 
 export type ResultadoInvocacao =
-  | { ok: true; id: string; eco: boolean; nome: string; raridade: Raridade; descricao: string }
+  | { ok: true; id: string; eco: boolean; nome: string; raridade: Raridade; descricao: string; fala: string }
   | { ok: false; erro: string };
 
 /** Queima uma Lua Negra e invoca uma entidade (sorteio no servidor). */
@@ -500,17 +500,17 @@ export async function invocarEntidade(): Promise<ResultadoInvocacao> {
   const editada = (await listarEntidades()).find((e) => e.id === ent.id) ?? ent;
   const nome = editada.nome;
   const r = await mutarPaciente(prontuario, (p, agora) => {
-    if (p.luas < 1) return { erro: "Nenhuma Lua Negra guardada." };
+    if (p.luas < 1) return { erro: "Nenhum frasco guardado." };
     const vezes = (p.entidades[ent.id] ?? 0) + 1;
     eco = vezes > 1;
     return {
       set: { luas: p.luas - 1, entidades: { ...p.entidades, [ent.id]: vezes }, ...(p.acompanhante ? {} : { acompanhante: ent.id }) },
-      historico: [{ em: agora, tipo: "ev", codigo: "EV-ENT", texto: eco ? `Eco de entidade: ${nome} (×${vezes}).` : `Entidade invocada: ${nome}.` }],
+      historico: [{ em: agora, tipo: "ev", codigo: "EV-ENT", texto: eco ? `Frasco repetido: ${nome} (×${vezes}).` : `Frasco queimado: ${nome} voltou por instantes.` }],
     };
   });
   if (!r.ok) return { ok: false, erro: r.erro };
   revalidatePath("/", "layout");
-  return { ok: true, id: ent.id, eco, nome, raridade: ent.raridade, descricao: editada.descricao };
+  return { ok: true, id: ent.id, eco, nome, raridade: ent.raridade, descricao: editada.descricao, fala: ent.fala };
 }
 
 /** Escolhe a entidade que acompanha a ficha (null = nenhuma). */
@@ -540,7 +540,7 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
   let resultados: { id: string; nome: string; raridade: Raridade; vezes: number; nova: boolean }[] = [];
   let queimadas = 0;
   const r = await mutarPaciente(prontuario, (p, agora) => {
-    if (p.luas < 1) return { erro: "Nenhuma Lua Negra guardada." };
+    if (p.luas < 1) return { erro: "Nenhum frasco guardado." };
     queimadas = p.luas;
     const entidades = { ...p.entidades };
     const contagem = new Map<string, number>();
@@ -562,7 +562,7 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
         em: agora,
         tipo: "ev",
         codigo: "EV-ENT",
-        texto: `Ritual de ${p.luas} luas: ${resultados.map((x) => `${x.nome}${x.vezes > 1 ? ` ×${x.vezes}` : ""}`).join(", ")}.`,
+        texto: `${p.luas} frascos queimados: ${resultados.map((x) => `${x.nome}${x.vezes > 1 ? ` ×${x.vezes}` : ""}`).join(", ")}.`,
       }],
     };
   });
