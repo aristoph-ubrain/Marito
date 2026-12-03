@@ -40,3 +40,30 @@ export function notasNovas(p: PacienteJogo, capitulo: number, agora: Date): { id
   }
   return { ids, anotacoes };
 }
+
+/* ---------- Escolha final (porão) ---------- */
+
+export const AREA_PORAO = "ALA ZERO";
+export const FORMULA_CHAMAR = "Sal que se guardou, levanta pelo nome que te dou.";
+export const FORMULA_DESFAZER = "Dou te que nome pelo levanta, guardou se que sal.";
+/** O reduzido que ensina a fórmula ao contrário. */
+export const REDUZIDO_PADRE = "inacio";
+
+export const temOsDozePapeis = (p: Pick<PacienteJogo, "paginas">) => Array.from({ length: 12 }, (_, i) => i + 1).every((n) => p.paginas.some((x) => x.n === n));
+
+/** Depois dos 12 papéis, se o padre ainda faltar, o próximo frasco é o dele. */
+export const padreGarantido = (p: Pick<PacienteJogo, "paginas" | "entidades">) => temOsDozePapeis(p) && !p.entidades[REDUZIDO_PADRE];
+
+/** Pode escolher agora? Devolve o motivo se não puder. */
+export function podeEscolher(p: PacienteJogo, escolha: "aceitar" | "resistir"): string | null {
+  if (p.final) return "A escolha já foi feita.";
+  if (!temOsDozePapeis(p)) return "Faltam papéis de Cosme.";
+  if (p.local !== AREA_PORAO) return "É preciso estar no porão (Ala Zero).";
+  if (escolha === "resistir" && !p.entidades[REDUZIDO_PADRE]) return "Você não sabe dizer a fórmula ao contrário. O padre sabia.";
+  return null;
+}
+
+export const NOTA_FINAL = {
+  cosme: "Alta concedida. Paciente reconhecido pela família. Não reconheci a letra da assinatura.",
+  liberto: "O paciente voltou a ser quem era. Leito 0112 desocupado: pela primeira vez desde 1974, a contagem fecha.",
+} as const;

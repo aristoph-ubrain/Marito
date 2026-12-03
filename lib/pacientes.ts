@@ -64,10 +64,12 @@ export type Paciente = {
   entidades?: Record<string, number>; // id → vezes invocada (acima de 1 = ecos)
   acompanhante?: string | null; // entidade mostrada na ficha
   notas?: string[]; // anotações do Dr. Aristoph já escritas (lib/aristoph.ts)
+  final?: "cosme" | "liberto"; // escolha no porão (definitiva)
+  finalEm?: Date;
 };
 
 /** Paciente com todos os campos de jogo preenchidos. */
-type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante";
+type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm";
 export type PacienteJogo = Required<Omit<Paciente, Opcionais | "emCurso">> & Pick<Paciente, Opcionais> & { emCurso: EmCurso | null };
 
 export function normalizar(p: Paciente): PacienteJogo {

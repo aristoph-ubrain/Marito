@@ -24,6 +24,7 @@ const ACOES = {
   invocar: () => acoes.invocarEntidade(),
   invocarTodas: () => acoes.invocarTodas(),
   acompanhante: (a: unknown[]) => acoes.escolherAcompanhante(a[0] as string | null),
+  escolherFinal: (a: unknown[]) => acoes.escolherFinal(a[0] as "aceitar" | "resistir"),
 } as const;
 
 /**

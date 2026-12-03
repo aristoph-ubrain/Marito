@@ -31,4 +31,5 @@ export type Missao = {
   nivel: number; // nível mínimo do paciente
   xp: number | null;
   duracao: number; // segundos
+  cosme?: { titulo: string; descricao: string }; // a mesma ordem na voz de Cosme
 };

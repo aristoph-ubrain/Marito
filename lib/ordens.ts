@@ -21,6 +21,8 @@ export type Ordem = {
   protegida?: boolean;
   criadaEm: Date;
   editadaEm?: Date;
+  /** A mesma ordem na voz de Cosme (modo Cosme, depois de aceitar no porão). */
+  cosme?: { titulo: string; descricao: string };
 };
 
 /** Nível exigido pela ordem; sem o campo, vale o nível padrão da ala dela. */
@@ -53,6 +55,7 @@ export async function listarMissoesPublicadas(): Promise<Missao[]> {
     nivel: nivelDaOrdem(o),
     xp: o.xp,
     duracao: o.duracao,
+    ...(o.cosme ? { cosme: o.cosme } : {}),
   }));
 }
 

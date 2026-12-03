@@ -68,8 +68,8 @@ const FALAS_0112 = [
 async function talvez0112(col: Awaited<ReturnType<typeof colecao>>, eu: string) {
   const agora = new Date();
   if (horaBrasilia(agora) < "03:17") return;
-  const p = await (await colecaoPacientes()).findOne({ prontuario: eu }, { projection: { aceitou0112: 1 } });
-  if (!p?.aceitou0112) return;
+  const p = await (await colecaoPacientes()).findOne({ prontuario: eu }, { projection: { aceitou0112: 1, final: 1 } });
+  if (!p?.aceitou0112 || p.final) return;
   const dia = diaBrasilia(agora);
   await col.updateOne(
     { de: "0112", para: eu, dia },

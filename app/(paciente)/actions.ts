@@ -28,7 +28,8 @@ import {
 } from "@/lib/habilidades";
 import type { Ordem } from "@/lib/ordens";
 import type { PacienteJogo } from "@/lib/pacientes";
-import { ehEntidade, listarEntidades, sortearEntidade, type Raridade } from "@/lib/entidades";
+import { ehEntidade, ENTIDADES_ORIGINAIS, listarEntidades, sortearEntidade, type Raridade } from "@/lib/entidades";
+import { AUTOR_MEDICO, CLASSE_COSME, CLASSE_LIBERTO, NOTA_FINAL, padreGarantido, podeEscolher, REDUZIDO_PADRE } from "@/lib/aristoph";
 
 export type Resposta = { ok: true; msg?: string } | { ok: false; erro: string };
 const SEM_SESSAO: Resposta = { ok: false, erro: "Sessão expirada. Entre novamente." };
@@ -495,12 +496,18 @@ export type ResultadoInvocacao =
 export async function invocarEntidade(): Promise<ResultadoInvocacao> {
   const prontuario = await prontuarioDaSessao();
   if (!prontuario) return { ok: false, erro: "Sessão expirada. Entre novamente." };
-  const ent = sortearEntidade(Math.random(), Math.random());
+  const sorteado = sortearEntidade(Math.random(), Math.random());
+  const editadas = await listarEntidades();
+  let ent = sorteado;
   let eco = false;
-  const editada = (await listarEntidades()).find((e) => e.id === ent.id) ?? ent;
-  const nome = editada.nome;
+  let nome = ent.nome;
+  let editada = ent;
   const r = await mutarPaciente(prontuario, (p, agora) => {
     if (p.luas < 1) return { erro: "Nenhum frasco guardado." };
+    // Com os 12 papéis e sem o padre, o próximo frasco é o dele (ele ensina a fórmula ao contrário).
+    ent = padreGarantido(p) ? ENTIDADES_ORIGINAIS.find((e) => e.id === REDUZIDO_PADRE)! : sorteado;
+    editada = editadas.find((e) => e.id === ent.id) ?? ent;
+    nome = editada.nome;
     const vezes = (p.entidades[ent.id] ?? 0) + 1;
     eco = vezes > 1;
     return {
@@ -544,8 +551,9 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
     queimadas = p.luas;
     const entidades = { ...p.entidades };
     const contagem = new Map<string, number>();
+    const padre = padreGarantido(p);
     for (let i = 0; i < p.luas; i++) {
-      const e = sortearEntidade(Math.random(), Math.random());
+      const e = i === 0 && padre ? ENTIDADES_ORIGINAIS.find((x) => x.id === REDUZIDO_PADRE)! : sortearEntidade(Math.random(), Math.random());
       contagem.set(e.id, (contagem.get(e.id) ?? 0) + 1);
     }
     resultados = [...contagem.entries()].map(([id, vezes]) => {
@@ -571,4 +579,40 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
   const ordem = ["lendaria", "rara", "incomum", "comum"];
   resultados.sort((a, b) => Number(b.nova) - Number(a.nova) || ordem.indexOf(a.raridade) - ordem.indexOf(b.raridade));
   return { ok: true, queimadas, resultados };
+}
+
+/* ---------- Escolha final (porão) ---------- */
+
+/** Diz a fórmula no porão: "aceitar" (Cosme volta pelo seu corpo) ou "resistir" (ao contrário). Definitiva. */
+export async function escolherFinal(escolha: "aceitar" | "resistir"): Promise<Resposta> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return SEM_SESSAO;
+  if (escolha !== "aceitar" && escolha !== "resistir") return { ok: false, erro: "Escolha inválida." };
+  const final = escolha === "aceitar" ? "cosme" : "liberto";
+  const classe = escolha === "aceitar" ? CLASSE_COSME : CLASSE_LIBERTO;
+  const r = await mutarPaciente(prontuario, (p, agora) => {
+    const erro = podeEscolher(p, escolha);
+    if (erro) return { erro };
+    return {
+      set: {
+        final,
+        finalEm: agora,
+        classe,
+        classeAnterior: p.classe,
+        classeEm: agora,
+        classeMotivo: escolha === "aceitar" ? "Paciente reconhecido." : "Paciente voltou a ser quem era.",
+        notas: [...p.notas, `c5-final-${final}`],
+        anotacoes: [...p.anotacoes, { em: new Date(agora.getTime() + 5), autor: AUTOR_MEDICO, texto: NOTA_FINAL[final] }],
+        // Quem resiste não ouve mais o 0112.
+        ...(final === "liberto" ? { aceitou0112: false } : {}),
+      },
+      historico: [
+        { em: agora, tipo: "ev", codigo: "EV-FIM", texto: escolha === "aceitar" ? "Fórmula dita no porão." : "Fórmula dita ao contrário no porão." },
+        { em: new Date(agora.getTime() + 1), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${p.classe} → ${classe}.` },
+      ],
+    };
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

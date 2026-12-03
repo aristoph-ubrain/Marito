@@ -108,6 +108,8 @@ export function pacienteParaApp(p: PacienteJogo) {
     anotacoes: p.anotacoes.map((a) => ({ em: ms(a.em), autor: a.autor, texto: a.texto })),
     paginas: p.paginas.map((x) => ({ n: x.n, em: ms(x.em), area: x.area })),
     paginaNova: p.paginaNova ?? null,
+    final: p.final ?? null,
+    finalEm: ms(p.finalEm),
     luas: p.luas,
     entidades: p.entidades,
     acompanhante: p.acompanhante ?? null,

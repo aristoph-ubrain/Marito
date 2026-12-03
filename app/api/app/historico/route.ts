@@ -21,13 +21,20 @@ export async function GET(req: Request) {
 
   const dias = montarDias(registros, p.anotacoes, agora);
   const passou0317 = horaBrasilia(agora) >= "03:17";
+  // Depois da escolha no porão, o 0112 deixa só a última linha (no dia da escolha) e para de prever.
+  const diaFinal = p.finalEm ? diaBrasilia(new Date(p.finalEm)) : null;
   for (const d of dias) {
-    if (d.chave === hoje && !passou0317) continue;
-    d.registros.push(anotacaoDoDia(d.chave, p.prontuario));
+    if (d.chave === hoje && !passou0317 && d.chave !== diaFinal) continue;
+    if (diaFinal && d.chave > diaFinal) continue;
+    d.registros.push(
+      diaFinal && d.chave === diaFinal
+        ? { hora: "03:17", tipo: "fa", codigo: "0112", texto: p.final === "cosme" ? "obrigado pelo corpo" : "████ ███ ████. a contagem fecha" }
+        : anotacaoDoDia(d.chave, p.prontuario),
+    );
     d.registros.sort((a, b) => b.hora.localeCompare(a.hora));
   }
   if (dias.length >= 3) dias.splice(dias.length - 1, 0, { chave: "rasgo", data: "FOLHAS AUSENTES", rasgado: true, registros: [] });
-  dias.unshift({ chave: "amanha", data: dataCurta(amanha), registros: [previsaoDeAmanha(diaBrasilia(amanha), p.prontuario)] });
+  if (!p.final) dias.unshift({ chave: "amanha", data: dataCurta(amanha), registros: [previsaoDeAmanha(diaBrasilia(amanha), p.prontuario)] });
 
   const missoes = Object.values(p.concluidas).reduce((s, n) => s + n, 0);
   const areasLiberadas = alas.filter((a) => !a.secreta && alaAcessivel(a, p.nivel)).length;

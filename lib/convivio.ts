@@ -89,7 +89,10 @@ export async function listarConvivio(eu: string) {
     .filter((d) => !!d)
     .map((d) => ({ prontuario: d.prontuario, nome: d.nome }));
   // O 0112 volta a pedir todo dia, até ser aceito.
-  if (eu_?.aceitou0112) amigos.push(FANTASMA);
+  // Depois da escolha no porão o 0112 não existe mais: quem falava era o paciente (Cosme) ou acabou (liberto).
+  if (eu_?.final) {
+    // nada
+  } else if (eu_?.aceitou0112) amigos.push(FANTASMA);
   else if (eu_?.recusou0112 !== hoje)
     recebidos.unshift({ prontuario: "0112", nome: FANTASMA.nome, nota: "Solicitação recebida às 03:12. O remetente não tem internação registrada." });
 
