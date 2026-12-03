@@ -1,0 +1,42 @@
+/**
+ * Anotações do Dr. Aristoph, o médico que investiga o paciente. São escritas pela história,
+ * uma vez cada, quando o paciente chega ao ponto certo dentro de um capítulo já liberado.
+ * Ficam junto das anotações da equipe (ficha e histórico); `notas` guarda as que já saíram.
+ */
+import type { PacienteJogo } from "./pacientes";
+
+export const AUTOR_MEDICO = "Dr. Aristoph";
+
+type Nota = { id: string; capitulo: number; texto: string; quando: (p: PacienteJogo) => boolean };
+
+const NOTAS: Nota[] = [
+  { id: "c1-internacao", capitulo: 1, quando: () => true, texto: "Paciente admitido em bom estado geral, orientado. Refere não ter família na região; o sobrenome diz o contrário." },
+  { id: "c1-nivel2", capitulo: 1, quando: (p) => p.nivel >= 2, texto: "Perguntou quando o hospital foi construído. Respondi 1974. Ele disse: \"Antes disso.\"" },
+  { id: "c2-sal", capitulo: 2, quando: (p) => Object.keys(p.entidades).length > 0, texto: "Achado pó azulado sob o leito. Mandei ao laboratório. O frasco voltou cheio de novo." },
+  { id: "c2-nivel4", capitulo: 2, quando: (p) => p.nivel >= 4, texto: "Vínculo acima da média. É a coluna que o doador exigiu em 1974. Nunca entendi para que serve." },
+  { id: "c3-compativel", capitulo: 3, quando: (p) => p.classe === CLASSE_COMPATIVEL, texto: "Pedi ao paciente que copiasse o relato de entrada. A letra não é a mesma. A nova é mais antiga." },
+  { id: "c3-nivel6", capitulo: 3, quando: (p) => p.nivel >= 6, texto: "Descreveu a estrada de Quixeramobim na seca de 77 com detalhes que não estão em livro nenhum. Disse que \"lembrou\"." },
+  { id: "c4-pagina9", capitulo: 4, quando: (p) => p.paginas.some((x) => x.n === 9), texto: "Achei na Capela papéis com letra de seminário. O vigário da Conceição sumiu em 1881. Escrevi à diocese." },
+  { id: "c4-nivel8", capitulo: 4, quando: (p) => p.nivel >= 8, texto: "No arquivo de 1974 há uma pasta sem número, com a planta de um porão que não está na planta oficial. Assinada C. B." },
+  { id: "c5-alazero", capitulo: 5, quando: (p) => p.alasVisitadas.includes("ALA ZERO"), texto: "Se alguém ler isto: o paciente {prontuario} não deve descer sozinho. Eu desço junto." },
+];
+
+/** Classes que a história dá ao paciente (criadas no catálogo em lib/classes.ts). */
+export const CLASSE_COMPATIVEL = "COMPATÍVEL";
+export const CLASSE_COSME = "COSME";
+export const CLASSE_LIBERTO = "LIBERTO";
+export const CLASSES_DA_HISTORIA = [CLASSE_COMPATIVEL, CLASSE_COSME, CLASSE_LIBERTO];
+/** Capítulo em que o Programa confirma a compatibilidade. */
+export const CAPITULO_COMPATIVEL = 3;
+
+/** Notas novas para o paciente no estado atual (no máximo as dos capítulos liberados). */
+export function notasNovas(p: PacienteJogo, capitulo: number, agora: Date): { ids: string[]; anotacoes: { em: Date; autor: string; texto: string }[] } {
+  const ids: string[] = [];
+  const anotacoes: { em: Date; autor: string; texto: string }[] = [];
+  for (const n of NOTAS) {
+    if (n.capitulo > capitulo || p.notas.includes(n.id) || !n.quando(p)) continue;
+    ids.push(n.id);
+    anotacoes.push({ em: new Date(agora.getTime() + 5 + ids.length), autor: AUTOR_MEDICO, texto: n.texto.replaceAll("{prontuario}", p.prontuario) });
+  }
+  return { ids, anotacoes };
+}

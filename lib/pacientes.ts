@@ -63,6 +63,7 @@ export type Paciente = {
   luasRecebidas?: { em: Date; origem: "missao" | "mestre"; qtd: number }[]; // para os avisos (últimas 20)
   entidades?: Record<string, number>; // id → vezes invocada (acima de 1 = ecos)
   acompanhante?: string | null; // entidade mostrada na ficha
+  notas?: string[]; // anotações do Dr. Aristoph já escritas (lib/aristoph.ts)
 };
 
 /** Paciente com todos os campos de jogo preenchidos. */
@@ -95,6 +96,7 @@ export function normalizar(p: Paciente): PacienteJogo {
     luas: p.luas ?? 0,
     luasRecebidas: p.luasRecebidas ?? [],
     entidades: p.entidades ?? {},
+    notas: p.notas ?? [],
   };
 }
 

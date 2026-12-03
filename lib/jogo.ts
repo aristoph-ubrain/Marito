@@ -19,6 +19,7 @@ import { CAPITULO_PAGINA, CHANCE_PAGINA, proximaPagina } from "./diario-base";
 import { capituloLiberado } from "./capitulos";
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
+import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, notasNovas } from "./aristoph";
 import { automacaoLiberada, chanceDobro, distribuirPorPlano, resumoDistribuicao, tetoOfflineMin } from "./habilidades";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
@@ -202,6 +203,17 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
   }
 
   if (agora.getTime() - new Date(p.vistoEm).getTime() > VISTO_A_CADA_MS) set.vistoEm = agora;
+
+  // História: o Programa confirma a compatibilidade no capítulo 3 (reclassificação automática).
+  const comoFica = { ...p, ...set, ...estado } as PacienteJogo;
+  if (ctx.capitulo >= CAPITULO_COMPATIVEL && !CLASSES_DA_HISTORIA.includes(comoFica.classe)) {
+    Object.assign(set, { classe: CLASSE_COMPATIVEL, classeAnterior: comoFica.classe, classeEm: agora, classeMotivo: "Compatibilidade confirmada pelo Programa de Avaliação Contínua." });
+    historico.push({ em: new Date(agora.getTime() + 4), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${comoFica.classe} → ${CLASSE_COMPATIVEL}. Compatibilidade confirmada pelo Programa de Avaliação Contínua.` });
+    comoFica.classe = CLASSE_COMPATIVEL;
+  }
+  // Anotações do Dr. Aristoph que o paciente acabou de destravar.
+  const notas = notasNovas(comoFica, ctx.capitulo, agora);
+  if (notas.ids.length) Object.assign(set, { notas: [...p.notas, ...notas.ids], anotacoes: [...p.anotacoes, ...notas.anotacoes] });
 
   if (!Object.keys(set).length) return null;
   Object.assign(set, estado);
