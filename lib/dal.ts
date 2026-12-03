@@ -2,7 +2,9 @@
  * Camada de acesso (DAL): toda página e ação protegida passa por aqui.
  * Lê a sessão no servidor e nunca confia no que vem do navegador.
  */
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { prontuarioDoCabecalho } from "./app-api";
 import { sessaoEquipeValida } from "./equipe";
 import { sincronizarPaciente } from "./jogo";
 import type { PacienteJogo } from "./pacientes";
@@ -25,10 +27,14 @@ export async function coordenadorAtual(): Promise<{ usuario: string; nome: strin
   return { usuario: s.usuario, nome: s.nome };
 }
 
-/** Para server actions do paciente: devolve o prontuário ou null (sem redirecionar). */
+/**
+ * Para server actions do paciente: devolve o prontuário ou null (sem redirecionar).
+ * Vale a sessão do site (cookie) ou o token do app (Bearer), para as mesmas ações servirem aos dois.
+ */
 export async function prontuarioDaSessao(): Promise<string | null> {
   const s = await lerSessao();
-  return s?.perfil === "paciente" ? s.prontuario : null;
+  if (s?.perfil === "paciente") return s.prontuario;
+  return prontuarioDoCabecalho((await headers()).get("authorization"));
 }
 
 /** Para server actions da coordenação. */

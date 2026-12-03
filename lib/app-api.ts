@@ -29,8 +29,11 @@ export async function emitirToken(prontuario: string): Promise<string> {
 }
 
 /** Prontuário do token em `Authorization: Bearer …`, ou null. */
-export async function prontuarioDoPedido(req: Request): Promise<string | null> {
-  const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "");
+export const prontuarioDoPedido = (req: Request) => prontuarioDoCabecalho(req.headers.get("authorization"));
+
+/** Confere o cabeçalho `Authorization: Bearer <token do app>` e devolve o prontuário. */
+export async function prontuarioDoCabecalho(cabecalho: string | null): Promise<string | null> {
+  const m = /^Bearer\s+(.+)$/i.exec(cabecalho ?? "");
   if (!m) return null;
   try {
     const { payload } = await jwtVerify(m[1], chave(), { audience: PUBLICO, algorithms: ["HS256"] });
@@ -94,6 +97,8 @@ export function pacienteParaApp(p: PacienteJogo) {
     xpTotal: p.xpTotal,
     pontos: p.pontos,
     atributos: p.atributos,
+    ultimaDistribuicao: p.ultimaDistribuicao,
+    vistoEm: ms(p.vistoEm),
     automacoes: p.automacoes,
     emCurso: p.emCurso ? { ...p.emCurso, inicio: ms(p.emCurso.inicio) } : null,
     fila: p.fila,
@@ -102,6 +107,7 @@ export function pacienteParaApp(p: PacienteJogo) {
     alasVisitadas: p.alasVisitadas,
     anotacoes: p.anotacoes.map((a) => ({ em: ms(a.em), autor: a.autor, texto: a.texto })),
     paginas: p.paginas.map((x) => ({ n: x.n, em: ms(x.em), area: x.area })),
+    paginaNova: p.paginaNova ?? null,
     luas: p.luas,
     entidades: p.entidades,
     acompanhante: p.acompanhante ?? null,
