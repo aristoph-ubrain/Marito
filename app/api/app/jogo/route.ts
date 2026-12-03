@@ -4,7 +4,7 @@ import { revelaAlaZero } from "@/lib/habilidades";
 import { sincronizarPaciente } from "@/lib/jogo";
 import { listarMissoesPublicadas } from "@/lib/ordens";
 import { CAPITULOS, capituloLiberado } from "@/lib/capitulos";
-import { letraDa, listarPaginas, personalizar, ULTIMA, VERSO } from "@/lib/diario";
+import { CAPITULO_PAGINA, letraDa, listarPaginas, personalizar, proximaPagina, ULTIMA, VERSO } from "@/lib/diario";
 import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
 
@@ -70,6 +70,9 @@ export async function GET(req: Request) {
       letra: letraDa(x.n),
       verso: VERSO[x.n] ?? null,
     }));
+  // Próxima página que pode aparecer (número e área), se o capítulo dela já foi liberado.
+  const nProx = proximaPagina([...tem]);
+  const prox = nProx && (CAPITULO_PAGINA[nProx] ?? 1) <= cap ? paginas.find((x) => x.n === nProx) : undefined;
   // Reduzidos: todos com nome e raridade; a fala só de quem já foi queimado.
   const sais = reduzidos.map((r) => ({ id: r.id, nome: r.nome, raridade: r.raridade, descricao: r.descricao, fala: p.entidades[r.id] ? r.fala : null }));
 
@@ -81,6 +84,7 @@ export async function GET(req: Request) {
     areas,
     capitulo: { atual: cap, lista: CAPITULOS.map(({ n, titulo, anos, circular }) => ({ n, titulo, anos, circular, liberado: n <= cap })) },
     papeis,
+    proximaPagina: prox ? { n: prox.n, area: prox.area } : null,
     sais,
   });
 }
