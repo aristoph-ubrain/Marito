@@ -24,6 +24,11 @@ const ACOES = {
   invocar: () => acoes.invocarEntidade(),
   invocarTodas: () => acoes.invocarTodas(),
   acompanhante: (a: unknown[]) => acoes.escolherAcompanhante(a[0] as string | null),
+  pedirConvivio: (a: unknown[]) => acoes.solicitarConvivio(a[0] as string),
+  responderConvivio: (a: unknown[]) => acoes.responderConvivio(a[0] as string, a[1] as boolean),
+  dispensarSugestao: (a: unknown[]) => acoes.dispensar(a[0] as string),
+  escreverBilhete: (a: unknown[]) => acoes.escreverBilhete(a[0] as string, a[1] as string),
+  rasgarBilhete: (a: unknown[]) => acoes.rasgar(a[0] as string),
   escolherFinal: (a: unknown[]) => acoes.escolherFinal(a[0] as "aceitar" | "resistir"),
 } as const;
 
