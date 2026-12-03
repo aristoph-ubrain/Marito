@@ -529,7 +529,7 @@ export async function escolherAcompanhante(id: string | null): Promise<Resposta>
 }
 
 export type ResultadoRitual =
-  | { ok: true; queimadas: number; resultados: { id: string; nome: string; raridade: Raridade; vezes: number; nova: boolean }[] }
+  | { ok: true; queimadas: number; resultados: { id: string; nome: string; raridade: Raridade; vezes: number; nova: boolean; fala: string }[] }
   | { ok: false; erro: string };
 
 /** Queima todas as Luas Negras de uma vez: uma invocação por lua, resumo por entidade. */
@@ -537,7 +537,7 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
   const prontuario = await prontuarioDaSessao();
   if (!prontuario) return { ok: false, erro: "Sessão expirada. Entre novamente." };
   const nomes = await listarEntidades();
-  let resultados: { id: string; nome: string; raridade: Raridade; vezes: number; nova: boolean }[] = [];
+  let resultados: { id: string; nome: string; raridade: Raridade; vezes: number; nova: boolean; fala: string }[] = [];
   let queimadas = 0;
   const r = await mutarPaciente(prontuario, (p, agora) => {
     if (p.luas < 1) return { erro: "Nenhum frasco guardado." };
@@ -552,7 +552,7 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
       const e = nomes.find((x) => x.id === id)!;
       const nova = !entidades[id];
       entidades[id] = (entidades[id] ?? 0) + vezes;
-      return { id, nome: e.nome, raridade: e.raridade, vezes, nova };
+      return { id, nome: e.nome, raridade: e.raridade, vezes, nova, fala: e.fala };
     });
     const novas = resultados.filter((x) => x.nova);
     const primeira = novas[0]?.id ?? resultados[0].id;
