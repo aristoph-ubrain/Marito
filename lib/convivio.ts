@@ -113,7 +113,7 @@ export async function contarPedidos(eu: string, p: { final?: unknown; aceitou011
 /* ---------- Busca e sugestões ---------- */
 
 /** Resultado de busca / sugestão: só dados públicos. */
-export type PacientePublico = { prontuario: string; nome: string; area: string; nivel: string };
+export type PacientePublico = { prontuario: string; nome: string; area: string; nivel: string; foto: number | null };
 export type EstadoVinculo = "livre" | "amigo" | "enviado" | "recebido";
 export type Sugestao = PacientePublico & { motivo: string; estranha?: boolean };
 
@@ -125,11 +125,12 @@ function regexSemAcento(termo: string): RegExp {
   return new RegExp(corpo, "i");
 }
 
-const publicoDe = (p: { prontuario: string; nome: string; local?: string; ala: string; nivel: number }): PacientePublico => ({
+const publicoDe = (p: { prontuario: string; nome: string; local?: string; ala: string; nivel: number; foto?: number }): PacientePublico => ({
   prontuario: p.prontuario,
   nome: p.nome,
   area: p.local ?? p.ala,
   nivel: dois(p.nivel),
+  foto: p.foto ?? null,
 });
 
 async function vinculosDe(eu: string) {
@@ -148,7 +149,7 @@ export async function buscarPacientes(eu: string, termo: string): Promise<(Pacie
   if (t.length < 2) return [];
   const filtro = /^\d+$/.test(t) ? { prontuario: { $regex: `^${t}` } } : { nome: { $regex: regexSemAcento(t) } };
   const docs = await (await colecaoPacientes())
-    .find({ ...filtro, prontuario: { ...(filtro as { prontuario?: object }).prontuario, $ne: eu } }, { projection: { _id: 0, prontuario: 1, nome: 1, local: 1, ala: 1, nivel: 1 } })
+    .find({ ...filtro, prontuario: { ...(filtro as { prontuario?: object }).prontuario, $ne: eu } }, { projection: { _id: 0, prontuario: 1, nome: 1, local: 1, ala: 1, nivel: 1, foto: 1 } })
     .limit(8)
     .toArray();
   const estado = await vinculosDe(eu);
@@ -227,9 +228,9 @@ export async function sugerirConvivio(eu: string): Promise<Sugestao[]> {
 
   const ids = estranho ? [...ordem, estranho] : ordem;
   if (!ids.length) return [];
-  const docs = await pacientes.find({ prontuario: { $in: ids } }, { projection: { _id: 0, prontuario: 1, nome: 1, local: 1, ala: 1, nivel: 1 } }).toArray();
+  const docs = await pacientes.find({ prontuario: { $in: ids } }, { projection: { _id: 0, prontuario: 1, nome: 1, local: 1, ala: 1, nivel: 1, foto: 1 } }).toArray();
   return ids
     .map((id) => docs.find((d) => d.prontuario === id))
     .filter((d): d is NonNullable<typeof d> => !!d)
-    .map((d) => (d.prontuario === estranho ? { ...publicoDe(d), motivo: "Sugerido por: ██████", estranha: true } : { ...publicoDe(d), motivo: motivos.get(d.prontuario) ?? "" }));
+    .map((d) => (d.prontuario === estranho ? { ...publicoDe(d), foto: null, motivo: "Sugerido por: ██████", estranha: true } : { ...publicoDe(d), motivo: motivos.get(d.prontuario) ?? "" }));
 }
