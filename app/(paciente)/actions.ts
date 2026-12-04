@@ -29,7 +29,7 @@ import {
 import type { Ordem } from "@/lib/ordens";
 import type { PacienteJogo } from "@/lib/pacientes";
 import { ehEntidade, ENTIDADES_ORIGINAIS, listarEntidades, sortearEntidade, type Raridade } from "@/lib/entidades";
-import { AUTOR_MEDICO, CLASSE_COSME, CLASSE_LIBERTO, NOTA_FINAL, padreGarantido, podeEscolher, REDUZIDO_PADRE } from "@/lib/aristoph";
+import { AUTOR_MEDICO, CLASSE_COSME, CLASSE_LIBERTO, DIAGNOSTICO_FINAL, NOTA_FINAL, padreGarantido, podeEscolher, REDUZIDO_PADRE } from "@/lib/aristoph";
 
 export type Resposta = { ok: true; msg?: string } | { ok: false; erro: string };
 const SEM_SESSAO: Resposta = { ok: false, erro: "Sessão expirada. Entre novamente." };
@@ -597,6 +597,7 @@ export async function escolherFinal(escolha: "aceitar" | "resistir"): Promise<Re
       set: {
         final,
         finalEm: agora,
+        diagnostico: DIAGNOSTICO_FINAL[final],
         classe,
         classeAnterior: p.classe,
         classeEm: agora,

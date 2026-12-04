@@ -67,3 +67,21 @@ export const NOTA_FINAL = {
   cosme: "Alta concedida. Paciente reconhecido pela família. Não reconheci a letra da assinatura.",
   liberto: "O paciente voltou a ser quem era. Leito 0112 desocupado: pela primeira vez desde 1974, a contagem fecha.",
 } as const;
+
+/* ---------- Diagnóstico (escrito pela história, como se fosse o Dr. Aristoph) ---------- */
+
+/** Um diagnóstico por capítulo liberado; depois do porão, o da escolha. */
+export const DIAGNOSTICOS: Record<number, string> = {
+  1: "Em avaliação. Orientado e cooperativo. Refere sonhos com uma casa grande no alto de uma serra.",
+  2: "Episódios de memória que não pertencem ao paciente. Observação contínua.",
+  3: "Compatibilidade confirmada pelo Programa de Avaliação Contínua. Caligrafia alterada.",
+  4: "Fala de 1883 como quem esteve lá. Responde a um nome que não é o seu.",
+  5: "Sem diagnóstico possível. Ver anotações do Dr. Aristoph.",
+};
+export const DIAGNOSTICO_FINAL = {
+  cosme: "Alta. Paciente reconhecido pela família.",
+  liberto: "Recuperado. Voltou a ser quem era.",
+} as const;
+
+export const diagnosticoDa = (capitulo: number, final?: "cosme" | "liberto") =>
+  final ? DIAGNOSTICO_FINAL[final] : (DIAGNOSTICOS[Math.min(5, Math.max(1, capitulo))] ?? DIAGNOSTICOS[1]);

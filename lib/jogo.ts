@@ -19,7 +19,7 @@ import { CAPITULO_PAGINA, CHANCE_PAGINA, proximaPagina } from "./diario-base";
 import { capituloLiberado } from "./capitulos";
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
-import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, notasNovas } from "./aristoph";
+import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, notasNovas } from "./aristoph";
 import { automacaoLiberada, chanceDobro, distribuirPorPlano, resumoDistribuicao, tetoOfflineMin } from "./habilidades";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
@@ -211,6 +211,9 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
     historico.push({ em: new Date(agora.getTime() + 4), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${comoFica.classe} → ${CLASSE_COMPATIVEL}. Compatibilidade confirmada pelo Programa de Avaliação Contínua.` });
     comoFica.classe = CLASSE_COMPATIVEL;
   }
+  // Diagnóstico: acompanha o capítulo liberado (e a escolha no porão).
+  const diagnostico = diagnosticoDa(ctx.capitulo, comoFica.final);
+  if (comoFica.diagnostico !== diagnostico) set.diagnostico = diagnostico;
   // Anotações do Dr. Aristoph que o paciente acabou de destravar.
   const notas = notasNovas(comoFica, ctx.capitulo, agora);
   if (notas.ids.length) Object.assign(set, { notas: [...p.notas, ...notas.ids], anotacoes: [...p.anotacoes, ...notas.anotacoes] });
