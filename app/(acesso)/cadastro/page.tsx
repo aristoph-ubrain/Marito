@@ -1,5 +1,6 @@
-import { FormCadastro } from "./FormCadastro";
+import { redirect } from "next/navigation";
 
-export default function CadastroPage() {
-  return <FormCadastro />;
+/** Desativado: o jogo é só pelo app (história antiga). */
+export default function Pagina(): never {
+  redirect("/app");
 }

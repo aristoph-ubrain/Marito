@@ -5,12 +5,10 @@ import { Papel, Selo } from "@/components/ui";
 const LINKS = [
   { href: "/coordenacao/capitulos", rotulo: "CAPÍTULOS" },
   { href: "/coordenacao/missoes", rotulo: "MISSÕES" },
-  { href: "/coordenacao/pacientes", rotulo: "PACIENTES" },
   { href: "/coordenacao/alas", rotulo: "ALAS" },
   { href: "/coordenacao/classes", rotulo: "CLASSES" },
-  { href: "/coordenacao/diario", rotulo: "DIÁRIO" },
-  { href: "/coordenacao/entidades", rotulo: "ENTIDADES" },
-  { href: "/coordenacao/chat", rotulo: "CHAT" },
+  { href: "/coordenacao/diario", rotulo: "PAPÉIS" },
+  { href: "/coordenacao/entidades", rotulo: "SAIS" },
 ];
 
 export default function LayoutCoordenacao({ children }: { children: React.ReactNode }) {
