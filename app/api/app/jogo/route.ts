@@ -5,7 +5,7 @@ import { erro, json, opcoes, pacienteParaApp, prontuarioDoPedido, SEM_TOKEN } fr
 import { revelaAlaZero } from "@/lib/habilidades";
 import { sincronizarPaciente } from "@/lib/jogo";
 import { listarMissoesPublicadas } from "@/lib/ordens";
-import { CAPITULOS, capituloDoPaciente, papeisDoCapitulo } from "@/lib/capitulos";
+import { CAPITULOS, capituloDoPaciente, nomeDoReduzido, papeisDoCapitulo } from "@/lib/capitulos";
 import { CAPITULO_PAGINA, letraDa, listarPaginas, personalizar, proximaPagina, ULTIMA, VERSO } from "@/lib/diario";
 import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
@@ -88,7 +88,8 @@ export async function GET(req: Request) {
   const nProx = proximaPagina([...tem]);
   const prox = nProx && (CAPITULO_PAGINA[nProx] ?? 1) <= cap ? paginas.find((x) => x.n === nProx) : undefined;
   // Reduzidos: todos com nome e raridade; a fala só de quem já foi queimado.
-  const sais = reduzidos.map((r) => ({ id: r.id, nome: r.nome, raridade: r.raridade, descricao: r.descricao, fala: p.entidades[r.id] ? r.fala : null }));
+  // O nome de Cosme só aparece no capítulo 5; antes, o frasco dele traz só as iniciais.
+  const sais = reduzidos.map((r) => ({ id: r.id, nome: nomeDoReduzido(r.id, r.nome, cap), raridade: r.raridade, descricao: r.descricao, fala: p.entidades[r.id] ? r.fala : null }));
 
   const quadro = {
     missoes: missoes.filter((m) => !secretas.has(m.local)),

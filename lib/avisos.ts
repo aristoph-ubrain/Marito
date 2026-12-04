@@ -6,6 +6,7 @@ import { colecaoConvivio } from "./convivio";
 import { banco, umaVez } from "./db";
 import { buscarPaciente, colecaoPacientes } from "./pacientes";
 import { dataCurta, diaBrasilia, horaBrasilia } from "./regras";
+import { autorDosPapeis, capituloDoPaciente } from "./capitulos-base";
 
 export type Aviso = {
   tipo: "missao" | "nivel" | "capitulo" | "papel" | "sal" | "convivio" | "bilhete" | "classe" | "equipe" | "area";
@@ -69,7 +70,7 @@ export async function listarAvisos(eu: string): Promise<Avisos | null> {
   if (achadas.length) {
     itens.push({
       tipo: "papel",
-      texto: plural(achadas.length, "papel de Cosme encontrado", "papéis de Cosme encontrados"),
+      texto: plural(achadas.length, `papel de ${autorDosPapeis(capituloDoPaciente(p))} encontrado`, `papéis de ${autorDosPapeis(capituloDoPaciente(p))} encontrados`),
       detalhe: achadas.map((x) => `Pág. ${dois(x.n)} · ${x.area}`).join(" · "),
       href: "/papeis",
     });

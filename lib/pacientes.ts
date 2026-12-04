@@ -176,6 +176,7 @@ export async function criarPaciente(dados: NovoPaciente, senha: string): Promise
       alasVisitadas: [AREA_INICIAL],
       local: AREA_INICIAL,
       emCurso: null,
+      foto: 1, // figurinha 01 já escolhida ao criar a conta
       concluidas: {},
       diagnostico: "Em avaliação",
       paginas: [{ n: PAGINA_INICIAL, em: agora, area: "RECEPÇÃO" }],

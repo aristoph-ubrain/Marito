@@ -1,5 +1,6 @@
 "use server";
 
+import { capituloDoPaciente, nomeDoReduzido } from "@/lib/capitulos";
 import { revalidatePath } from "next/cache";
 import { alaAcessivel, listarAlas } from "@/lib/alas";
 import { CHAVES, ehChave, nomeDe, type ChaveAtributo } from "@/lib/atributos";
@@ -507,7 +508,7 @@ export async function invocarEntidade(): Promise<ResultadoInvocacao> {
     // Com os 12 papéis e sem o padre, o próximo frasco é o dele (ele ensina a fórmula ao contrário).
     ent = padreGarantido(p) ? ENTIDADES_ORIGINAIS.find((e) => e.id === REDUZIDO_PADRE)! : sorteado;
     editada = editadas.find((e) => e.id === ent.id) ?? ent;
-    nome = editada.nome;
+    nome = nomeDoReduzido(ent.id, editada.nome, capituloDoPaciente(p));
     const vezes = (p.entidades[ent.id] ?? 0) + 1;
     eco = vezes > 1;
     return {
@@ -560,7 +561,7 @@ export async function invocarTodas(): Promise<ResultadoRitual> {
       const e = nomes.find((x) => x.id === id)!;
       const nova = !entidades[id];
       entidades[id] = (entidades[id] ?? 0) + vezes;
-      return { id, nome: e.nome, raridade: e.raridade, vezes, nova, fala: e.fala };
+      return { id, nome: nomeDoReduzido(id, e.nome, capituloDoPaciente(p)), raridade: e.raridade, vezes, nova, fala: e.fala };
     });
     const novas = resultados.filter((x) => x.nova);
     const primeira = novas[0]?.id ?? resultados[0].id;

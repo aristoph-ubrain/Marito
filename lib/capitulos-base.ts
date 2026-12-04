@@ -36,3 +36,11 @@ export function capituloDoPaciente(p: { nivel: number; paginas: { n: number }[] 
   }
   return atual;
 }
+
+/** Capítulo em que o nome de Cosme Barbosa aparece. Antes, os papéis só trazem as iniciais. */
+export const CAPITULO_NOME_COSME = 5;
+/** Quem assina os papéis, para o paciente: "C. B." até o capítulo 5, depois o nome inteiro. */
+export const autorDosPapeis = (capitulo: number) => (capitulo >= CAPITULO_NOME_COSME ? "Cosme Barbosa" : "C. B.");
+/** Nome de um reduzido para o paciente: o frasco de Cosme traz só as iniciais antes do capítulo 5. */
+export const nomeDoReduzido = (id: string, nome: string, capitulo: number) =>
+  id === "cosme" && capitulo < CAPITULO_NOME_COSME ? nome.replace("Cosme Barbosa", "C. B.") : nome;

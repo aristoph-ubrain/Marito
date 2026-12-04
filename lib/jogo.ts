@@ -16,7 +16,7 @@ import {
 } from "./regras";
 import { CHAVES } from "./atributos";
 import { CAPITULO_PAGINA, CHANCE_PAGINA, proximaPagina } from "./diario-base";
-import { CAPITULOS, capituloDoPaciente } from "./capitulos-base";
+import { autorDosPapeis, CAPITULOS, capituloDoPaciente } from "./capitulos-base";
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
 import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, notasNovas } from "./aristoph";
@@ -155,7 +155,7 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
       const n = proxima;
       paginas = [...paginas, { n, em: fim, area: em.ala!, os: em.codigo }];
       paginaNova = n;
-      historico.push({ em: new Date(fim.getTime() + 2), tipo: "ac", codigo: `DI-${dois(n)}`, texto: `Página ${dois(n)} dos papéis de Cosme Barbosa encontrada (${em.ala}).` });
+      historico.push({ em: new Date(fim.getTime() + 2), tipo: "ac", codigo: `DI-${dois(n)}`, texto: `Página ${dois(n)} dos papéis de ${autorDosPapeis(capituloDoPaciente({ nivel: estado.nivel, paginas }))} encontrada (${em.ala}).` });
     }
 
     // Frasco de sais (campo "luas"): 1% por ordem concluída, em qualquer área. Agrupado por dia no histórico.
