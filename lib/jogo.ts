@@ -16,23 +16,22 @@ import {
 } from "./regras";
 import { CHAVES } from "./atributos";
 import { CAPITULO_PAGINA, CHANCE_PAGINA, proximaPagina } from "./diario-base";
-import { capituloLiberado } from "./capitulos";
+import { CAPITULOS, capituloDoPaciente } from "./capitulos-base";
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
 import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, notasNovas } from "./aristoph";
 import { automacaoLiberada, chanceDobro, distribuirPorPlano, resumoDistribuicao, tetoOfflineMin } from "./habilidades";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
-export type Contexto = { paginasPorArea: Record<string, number[]>; capitulo: number };
+export type Contexto = { paginasPorArea: Record<string, number[]> };
 let cacheContexto: { em: number; ctx: Contexto } | null = null;
 export async function contextoJogo(): Promise<Contexto> {
-  const capitulo = await capituloLiberado(); // tem cache próprio (curto): o capítulo novo vale logo
-  if (cacheContexto && Date.now() - cacheContexto.em < 60_000) return { ...cacheContexto.ctx, capitulo };
-  const ctx = { paginasPorArea: await paginasPorArea(), capitulo };
+  if (cacheContexto && Date.now() - cacheContexto.em < 60_000) return cacheContexto.ctx;
+  const ctx = { paginasPorArea: await paginasPorArea() };
   cacheContexto = { em: Date.now(), ctx };
   return ctx;
 }
-const SEM_CONTEXTO: Contexto = { paginasPorArea: {}, capitulo: 1 };
+const SEM_CONTEXTO: Contexto = { paginasPorArea: {} };
 
 export type Mudanca = { set: Partial<Paciente>; historico?: NovoRegistro[]; depois?: () => Promise<void> };
 export type ResultadoMudanca = Mudanca | { erro: string } | null; // null = nada a mudar
@@ -152,7 +151,7 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
 
     // Papéis, em ordem: só a próxima página que falta, do capítulo já liberado, numa ordem da área dela (1% de chance).
     const proxima = proximaPagina(paginas.map((x) => x.n));
-    if (proxima && (CAPITULO_PAGINA[proxima] ?? 1) <= ctx.capitulo && em.ala && (ctx.paginasPorArea[em.ala] ?? []).includes(proxima) && Math.random() < CHANCE_PAGINA) {
+    if (proxima && (CAPITULO_PAGINA[proxima] ?? 1) <= capituloDoPaciente({ nivel: estado.nivel, paginas }) && em.ala && (ctx.paginasPorArea[em.ala] ?? []).includes(proxima) && Math.random() < CHANCE_PAGINA) {
       const n = proxima;
       paginas = [...paginas, { n, em: fim, area: em.ala!, os: em.codigo }];
       paginaNova = n;
@@ -204,18 +203,27 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
 
   if (agora.getTime() - new Date(p.vistoEm).getTime() > VISTO_A_CADA_MS) set.vistoEm = agora;
 
-  // História: o Programa confirma a compatibilidade no capítulo 3 (reclassificação automática).
+  // História: o paciente entra num capítulo novo com o nível dele e os papéis do anterior.
   const comoFica = { ...p, ...set, ...estado } as PacienteJogo;
-  if (ctx.capitulo >= CAPITULO_COMPATIVEL && !CLASSES_DA_HISTORIA.includes(comoFica.classe)) {
+  const capitulo = capituloDoPaciente(comoFica);
+  if (capitulo > p.capitulo) {
+    set.capitulo = capitulo;
+    for (let n = p.capitulo + 1; n <= capitulo; n++) {
+      const c = CAPITULOS[n - 1];
+      historico.push({ em: new Date(agora.getTime() + 3 + n), tipo: "ev", codigo: `CAP-${n}`, texto: `Capítulo ${n}: ${c.titulo}. ${c.circular}` });
+    }
+  }
+  // O Programa confirma a compatibilidade no capítulo 3 (reclassificação automática).
+  if (capitulo >= CAPITULO_COMPATIVEL && !CLASSES_DA_HISTORIA.includes(comoFica.classe)) {
     Object.assign(set, { classe: CLASSE_COMPATIVEL, classeAnterior: comoFica.classe, classeEm: agora, classeMotivo: "Compatibilidade confirmada pelo Programa de Avaliação Contínua." });
     historico.push({ em: new Date(agora.getTime() + 4), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${comoFica.classe} → ${CLASSE_COMPATIVEL}. Compatibilidade confirmada pelo Programa de Avaliação Contínua.` });
     comoFica.classe = CLASSE_COMPATIVEL;
   }
-  // Diagnóstico: acompanha o capítulo liberado (e a escolha no porão).
-  const diagnostico = diagnosticoDa(ctx.capitulo, comoFica.final);
+  // Diagnóstico: acompanha o capítulo do paciente (e a escolha no porão).
+  const diagnostico = diagnosticoDa(capitulo, comoFica.final);
   if (comoFica.diagnostico !== diagnostico) set.diagnostico = diagnostico;
   // Anotações do Dr. Aristoph que o paciente acabou de destravar.
-  const notas = notasNovas(comoFica, ctx.capitulo, agora);
+  const notas = notasNovas(comoFica, capitulo, agora);
   if (notas.ids.length) Object.assign(set, { notas: [...p.notas, ...notas.ids], anotacoes: [...p.anotacoes, ...notas.anotacoes] });
 
   if (!Object.keys(set).length) return null;

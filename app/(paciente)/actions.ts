@@ -94,9 +94,9 @@ export async function editarRelato(texto: string): Promise<Resposta> {
 /* ---------- Missões ---------- */
 
 /** Confere se o paciente pode fazer a ordem agora (ala e nível). */
-function podeFazer(ordem: Ordem, ala: Awaited<ReturnType<typeof listarAlas>>[number] | undefined, p: Pick<PacienteJogo, "nivel">): string | null {
+function podeFazer(ordem: Ordem, ala: Awaited<ReturnType<typeof listarAlas>>[number] | undefined, p: Pick<PacienteJogo, "nivel" | "paginas">): string | null {
   if (!ala) return "Ala da ordem não encontrada. Procure a coordenação.";
-  if (!alaAcessivel(ala, p.nivel)) return `Acesso à ${ala.nome} não autorizado.`;
+  if (!alaAcessivel(ala, p)) return `Acesso à ${ala.nome} não autorizado.`;
   if (p.nivel < nivelDaOrdem(ordem)) return `Nível insuficiente: esta ordem pede nível ${dois(nivelDaOrdem(ordem))}.`;
   return null;
 }
@@ -299,7 +299,7 @@ export async function entrarNaAla(id: string): Promise<Resposta> {
   const ala = (await listarAlas()).find((a) => a.id === id);
   const p = await buscarPaciente(prontuario);
   if (!ala || !p) return { ok: false, erro: "Ala não encontrada." };
-  if (!alaAcessivel(ala, p.nivel)) return { ok: false, erro: ala.secreta ? "Este setor não existe. Solicitação registrada." : "Acesso não autorizado." };
+  if (!alaAcessivel(ala, p)) return { ok: false, erro: ala.secreta ? "Este setor não existe. Solicitação registrada." : "Acesso não autorizado." };
   const ganho = await visitar(prontuario, ala.nome);
   revalidatePath("/", "layout");
   const onde = ala.secreta ? "um setor que não consta na planta" : ala.nome;

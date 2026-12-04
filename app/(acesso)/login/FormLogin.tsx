@@ -31,7 +31,7 @@ export function FormLogin() {
       <div className="flex flex-col gap-3.5">
         <Carimbo cor="verde" giro={-3} tamanho={16}>ACESSO AUTORIZADO</Carimbo>
         <p className="m-0 text-sm leading-normal">Membro da equipe identificado. Bem-vindo à coordenação.</p>
-        <Link href="/coordenacao/capitulos" className="btn btn-pri min-h-[50px] text-[15px] tracking-[1.5px]">
+        <Link href="/coordenacao/missoes" className="btn btn-pri min-h-[50px] text-[15px] tracking-[1.5px]">
           ABRIR PAINEL →
         </Link>
         <form action={sair} className="flex flex-col">

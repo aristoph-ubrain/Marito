@@ -37,6 +37,6 @@ export async function GET(req: Request) {
   if (!p.final) dias.unshift({ chave: "amanha", data: dataCurta(amanha), registros: [previsaoDeAmanha(diaBrasilia(amanha), p.prontuario)] });
 
   const missoes = Object.values(p.concluidas).reduce((s, n) => s + n, 0);
-  const areasLiberadas = alas.filter((a) => !a.secreta && alaAcessivel(a, p.nivel)).length;
+  const areasLiberadas = alas.filter((a) => !a.secreta && alaAcessivel(a, p)).length;
   return json({ ok: true, resumo: { nivel: p.nivel, xpTotal: p.xpTotal, missoes, areasLiberadas }, dias });
 }

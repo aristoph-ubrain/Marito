@@ -27,10 +27,10 @@ async function Planta() {
         id: a.id,
         nome: a.secreta && !ve ? nomeSecreto(a.nome, p.nivel) : a.nome,
         sub: a.sub,
-        nivel: a.secreta && !ve && !alaAcessivel(a, p.nivel) ? 0 : a.nivel,
+        nivel: a.secreta && !ve && !alaAcessivel(a, p) ? 0 : a.nivel,
         interditada: a.situacao === "interditada",
         secreta: !!a.secreta,
-        ocorrencias: a.secreta && !alaAcessivel(a, p.nivel) ? ["Registro inexistente."] : a.ocorrencias,
+        ocorrencias: a.secreta && !alaAcessivel(a, p) ? ["Registro inexistente."] : a.ocorrencias,
         missoes: a.secreta ? "?" : porAla(a.nome),
       }))}
     />

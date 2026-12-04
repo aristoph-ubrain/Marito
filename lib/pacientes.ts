@@ -64,6 +64,7 @@ export type Paciente = {
   entidades?: Record<string, number>; // id → vezes invocada (acima de 1 = ecos)
   acompanhante?: string | null; // entidade mostrada na ficha
   notas?: string[]; // anotações do Dr. Aristoph já escritas (lib/aristoph.ts)
+  capitulo?: number; // capítulo da história em que o paciente está (lib/capitulos-base.ts)
   final?: "cosme" | "liberto"; // escolha no porão (definitiva)
   finalEm?: Date;
 };
@@ -99,6 +100,7 @@ export function normalizar(p: Paciente): PacienteJogo {
     luasRecebidas: p.luasRecebidas ?? [],
     entidades: p.entidades ?? {},
     notas: p.notas ?? [],
+    capitulo: p.capitulo ?? 1,
   };
 }
 

@@ -1,7 +1,6 @@
 import { MongoBulkWriteError } from "mongodb";
 import { banco, umaVez } from "./db";
-import { capituloDaArea } from "./capitulos-base";
-import { capituloLiberado } from "./capitulos";
+import { capituloDaArea, capituloDoPaciente } from "./capitulos-base";
 
 /**
  * Áreas do hospital (no código e no banco continuam se chamando "alas").
@@ -16,9 +15,8 @@ export type Ala = {
   ordem: number;
   secreta?: boolean;
   ocorrencias: string[];
-  /** Preenchidos ao listar: capítulo da área e se ele ainda não foi liberado. */
+  /** Preenchido ao listar: capítulo da história em que a área abre. */
   capitulo?: number;
-  aguardando?: boolean;
 };
 
 const PADRAO: Ala[] = [
@@ -110,15 +108,15 @@ async function colecao() {
 }
 
 export async function listarAlas(): Promise<Ala[]> {
-  const [alas, cap] = await Promise.all([(await colecao()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray(), capituloLiberado()]);
-  return alas.map((a) => {
-    const capitulo = capituloDaArea(a.nome);
-    return { ...a, capitulo, aguardando: capitulo > cap };
-  });
+  const alas = await (await colecao()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray();
+  return alas.map((a) => ({ ...a, capitulo: capituloDaArea(a.nome) }));
 }
 
-/** Área aberta para o paciente: liberada, do capítulo já liberado e com o nível exigido. */
-export const alaAcessivel = (a: Ala, nivel: number) => a.situacao === "liberada" && !a.aguardando && nivel >= a.nivel;
+type QuemEntra = { nivel: number; paginas: { n: number }[] };
+/** O capítulo da área ainda não chegou para este paciente. */
+export const aguardaCapitulo = (a: Ala, p: QuemEntra) => (a.capitulo ?? capituloDaArea(a.nome)) > capituloDoPaciente(p);
+/** Área aberta para o paciente: liberada, já no capítulo dele e com o nível exigido. */
+export const alaAcessivel = (a: Ala, p: QuemEntra) => a.situacao === "liberada" && !aguardaCapitulo(a, p) && p.nivel >= a.nivel;
 
 export async function salvarConfigAlas(config: { id: string; nivel: number; situacao: Ala["situacao"] }[]) {
   const col = await colecao();

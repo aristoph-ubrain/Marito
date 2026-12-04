@@ -13,7 +13,6 @@ const tudo = argv.includes("--tudo") || process.env.npm_config_tudo === "true" |
 // "diario" e "entidades" guardam textos editados da história antiga: saem para valer a história de Cosme Barbosa.
 const apagar = ["pacientes", "historico", "convivio", "tentativas", "alas", "mensagens", "bilhetes", "sugestoes_dispensadas", "avisos_areas", "diario", "entidades"];
 if (tudo) apagar.push("ordens", "contadores", "equipe");
-else console.log("Obs.: o capítulo liberado fica em contadores; ele volta ao 1 só com --tudo ou pelo painel.");
 
 const cliente = new MongoClient(process.env.MONGODB_URI);
 try {

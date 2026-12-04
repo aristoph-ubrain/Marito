@@ -18,7 +18,7 @@ async function Quadro() {
     achada && texto
       ? { n: achada.n, area: achada.area, os: achada.os ?? null, data: texto.data, texto: texto.texto, outra: texto.outra }
       : null;
-  const alasFechadas = alas.filter((a) => !a.secreta && !alaAcessivel(a, p.nivel)).map((a) => a.nome);
+  const alasFechadas = alas.filter((a) => !a.secreta && !alaAcessivel(a, p)).map((a) => a.nome);
   const agora = new Date();
   const hoje = diaBrasilia(agora);
 

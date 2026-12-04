@@ -1,9 +1,9 @@
-import { alaAcessivel, listarAlas } from "@/lib/alas";
+import { aguardaCapitulo, alaAcessivel, listarAlas } from "@/lib/alas";
 import { erro, json, opcoes, pacienteParaApp, prontuarioDoPedido, SEM_TOKEN } from "@/lib/app-api";
 import { revelaAlaZero } from "@/lib/habilidades";
 import { sincronizarPaciente } from "@/lib/jogo";
 import { listarMissoesPublicadas } from "@/lib/ordens";
-import { CAPITULOS, capituloLiberado } from "@/lib/capitulos";
+import { CAPITULOS, capituloDoPaciente, papeisDoCapitulo } from "@/lib/capitulos";
 import { CAPITULO_PAGINA, letraDa, listarPaginas, personalizar, proximaPagina, ULTIMA, VERSO } from "@/lib/diario";
 import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
@@ -23,19 +23,19 @@ function nomeSecreto(nome: string, nivel: number) {
 export async function GET(req: Request) {
   const prontuario = await prontuarioDoPedido(req);
   if (!prontuario) return SEM_TOKEN();
-  const [p, alas, missoes, cap, paginas, reduzidos] = await Promise.all([
+  const [p, alas, missoes, paginas, reduzidos] = await Promise.all([
     sincronizarPaciente(prontuario),
     listarAlas(),
     listarMissoesPublicadas(),
-    capituloLiberado(),
     listarPaginas(),
     listarEntidades(),
   ]);
   if (!p) return erro("Paciente não encontrado.", 404);
+  const cap = capituloDoPaciente(p);
 
   const ve = revelaAlaZero(p.atributos);
   const areas = alas.map((a) => {
-    const acessivel = alaAcessivel(a, p.nivel);
+    const acessivel = alaAcessivel(a, p);
     const escondida = !!a.secreta && !ve && !acessivel;
     return {
       id: a.id,
@@ -46,13 +46,13 @@ export async function GET(req: Request) {
       secreta: !!a.secreta,
       acessivel,
       capitulo: a.capitulo ?? 1,
-      aguardando: !!a.aguardando,
+      aguardando: aguardaCapitulo(a, p),
       ocorrencias: escondida ? ["Registro inexistente."] : a.ocorrencias,
       missoes: a.secreta ? null : missoes.filter((m) => m.local === a.nome).length,
     };
   });
   // Missões da ala secreta só aparecem para quem já tem acesso.
-  const secretas = new Set(alas.filter((a) => a.secreta && !alaAcessivel(a, p.nivel)).map((a) => a.nome));
+  const secretas = new Set(alas.filter((a) => a.secreta && !alaAcessivel(a, p)).map((a) => a.nome));
 
   // Papéis: só o texto das páginas que o paciente já tem (a última entrada, com as 12).
   const tem = new Set(p.paginas.map((x) => x.n));
@@ -82,7 +82,19 @@ export async function GET(req: Request) {
     paciente: pacienteParaApp(p),
     missoes: missoes.filter((m) => !secretas.has(m.local)),
     areas,
-    capitulo: { atual: cap, lista: CAPITULOS.map(({ n, titulo, anos, circular }) => ({ n, titulo, anos, circular, liberado: n <= cap })) },
+    capitulo: {
+      atual: cap,
+      // Para cada capítulo: nível e papéis do anterior que ainda faltam (o que falta para entrar).
+      lista: CAPITULOS.map(({ n, titulo, anos, circular, nivel }) => ({
+        n,
+        titulo,
+        anos,
+        circular,
+        nivel,
+        liberado: n <= cap,
+        faltamPapeis: n > 1 ? papeisDoCapitulo(n - 1).filter((x) => !tem.has(x)) : [],
+      })),
+    },
     papeis,
     proximaPagina: prox ? { n: prox.n, area: prox.area } : null,
     sais,

@@ -34,7 +34,7 @@ async function Livro() {
   });
 
   const missoes = Object.values(p.concluidas).reduce((s, n) => s + n, 0);
-  const liberadas = alas.filter((a) => !a.secreta && alaAcessivel(a, p.nivel)).length;
+  const liberadas = alas.filter((a) => !a.secreta && alaAcessivel(a, p)).length;
 
   return (
     <LivroOcorrencias

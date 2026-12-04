@@ -3,7 +3,6 @@ import { Navegacao } from "@/components/Navegacao";
 import { Papel, Selo } from "@/components/ui";
 
 const LINKS = [
-  { href: "/coordenacao/capitulos", rotulo: "CAPÍTULOS" },
   { href: "/coordenacao/missoes", rotulo: "MISSÕES" },
   { href: "/coordenacao/alas", rotulo: "ALAS" },
   { href: "/coordenacao/classes", rotulo: "CLASSES" },
