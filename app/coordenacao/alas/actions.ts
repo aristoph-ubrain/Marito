@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { limparCache } from "@/lib/cache";
 import { listarAlas, salvarConfigAlas } from "@/lib/alas";
 import { registrarAvisosArea } from "@/lib/avisos";
 import { coordenadorDaSessao } from "@/lib/dal";
@@ -31,6 +32,7 @@ export async function aplicarAlas(config: Config[]): Promise<{ ok: true; msg: st
     else if (a.nivel !== c.nivel) textos.push(`${nome}: nível mínimo agora é ${dois(c.nivel)}`);
   }
   await registrarAvisosArea(textos);
+  limparCache();
   revalidatePath("/coordenacao/alas");
   revalidatePath("/alas");
   revalidatePath("/missoes");

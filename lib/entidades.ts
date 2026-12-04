@@ -1,5 +1,6 @@
 /** Entidades com as edições do Mestre (coleção `entidades`, só nome e descrição alterados). */
 import { banco, umaVez } from "./db";
+import { emCache } from "./cache";
 import { ENTIDADES_ORIGINAIS, type Entidade } from "./entidades-base";
 
 export * from "./entidades-base";
@@ -12,7 +13,10 @@ export async function colecaoEntidades() {
   return col;
 }
 
-export async function listarEntidades(): Promise<(Entidade & { editada: boolean })[]> {
+export function listarEntidades(): Promise<(Entidade & { editada: boolean })[]> {
+  return emCache("entidades", buscarEntidades);
+}
+async function buscarEntidades(): Promise<(Entidade & { editada: boolean })[]> {
   const edicoes = await (await colecaoEntidades()).find({}, { projection: { _id: 0 } }).toArray();
   return ENTIDADES_ORIGINAIS.map((o) => {
     const e = edicoes.find((x) => x.id === o.id);

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { limparCache } from "@/lib/cache";
 import { ehOpcaoFoto } from "@/components/Figurinha";
 import { colecaoClasses, ehCor, LIMITE_DESCRICAO_CLASSE, limparNomeClasse } from "@/lib/classes";
 import { coordenadorDaSessao } from "@/lib/dal";
@@ -10,6 +11,7 @@ type Resposta = { ok: true; msg: string; id?: string } | { ok: false; erro: stri
 const SEM_ACESSO: Resposta = { ok: false, erro: "Acesso restrito à coordenação." };
 
 function atualizarTelas() {
+  limparCache();
   revalidatePath("/coordenacao", "layout");
   revalidatePath("/", "layout");
 }
@@ -46,6 +48,7 @@ export async function novaClasse(): Promise<Resposta> {
   for (let i = 2; await col.findOne({ nome }); i++) nome = `NOVA CLASSE ${i}`;
   const id = `c${Date.now().toString(36)}`;
   await col.insertOne({ id, nome, descricao: "", cor: "#8a3b2e", figurinha: 1, ordem: (ultima?.ordem ?? 0) + 1 });
+  limparCache();
   revalidatePath("/coordenacao", "layout");
   return { ok: true, msg: "Classe criada. Preencha e salve.", id };
 }
@@ -59,6 +62,7 @@ export async function apagarClasse(id: string): Promise<Resposta> {
   if (await (await colecaoPacientes()).countDocuments({ classe: c.nome }, { limit: 1 }))
     return { ok: false, erro: "Há pacientes nesta classe. Reclassifique-os antes." };
   await col.deleteOne({ id });
+  limparCache();
   revalidatePath("/coordenacao", "layout");
   return { ok: true, msg: `Classe ${c.nome} apagada do catálogo.` };
 }

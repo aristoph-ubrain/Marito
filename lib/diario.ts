@@ -3,6 +3,7 @@
  * e as páginas achadas por cada paciente (campo `paginas` do paciente).
  */
 import { banco, umaVez } from "./db";
+import { emCache } from "./cache";
 import { PAGINAS_ORIGINAIS, TOTAL_PAGINAS, type Pagina } from "./diario-base";
 
 export * from "./diario-base";
@@ -16,7 +17,10 @@ export async function colecaoDiario() {
 }
 
 /** As 13 páginas com as edições do Mestre aplicadas. */
-export async function listarPaginas(): Promise<(Pagina & { editada: boolean })[]> {
+export function listarPaginas(): Promise<(Pagina & { editada: boolean })[]> {
+  return emCache("paginas", buscarPaginas);
+}
+async function buscarPaginas(): Promise<(Pagina & { editada: boolean })[]> {
   const edicoes = await (await colecaoDiario()).find({}, { projection: { _id: 0 } }).toArray();
   return PAGINAS_ORIGINAIS.map((o) => {
     const e = edicoes.find((x) => x.n === o.n);

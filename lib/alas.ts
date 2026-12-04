@@ -1,4 +1,5 @@
 import { MongoBulkWriteError } from "mongodb";
+import { emCache } from "./cache";
 import { banco, umaVez } from "./db";
 import { capituloDaArea, capituloDoPaciente } from "./capitulos-base";
 
@@ -107,7 +108,10 @@ async function colecao() {
   return col;
 }
 
-export async function listarAlas(): Promise<Ala[]> {
+export function listarAlas(): Promise<Ala[]> {
+  return emCache("alas", buscarAlas);
+}
+async function buscarAlas(): Promise<Ala[]> {
   const alas = await (await colecao()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray();
   return alas.map((a) => ({ ...a, capitulo: capituloDaArea(a.nome) }));
 }

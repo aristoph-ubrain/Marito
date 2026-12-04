@@ -99,6 +99,17 @@ export async function listarConvivio(eu: string) {
   return { amigos, recebidos, enviados };
 }
 
+/** Quantos pedidos de convívio esperam resposta (marca da guia MAIS), numa leitura só. */
+export async function contarPedidos(eu: string, p: { final?: unknown; aceitou0112?: boolean; recusou0112?: string }): Promise<number> {
+  const meus = await (await colecaoConvivio())
+    .find({ $or: [{ de: eu }, { para: eu }] }, { projection: { _id: 0, de: 1, para: 1, estado: 1 } })
+    .toArray();
+  const amigos = new Set(meus.filter((v) => v.estado === "aceito").map((v) => (v.de === eu ? v.para : v.de)));
+  const recebidos = new Set(meus.filter((v) => v.estado === "pendente" && v.para === eu && !amigos.has(v.de)).map((v) => v.de));
+  const pede0112 = !p.final && !p.aceitou0112 && p.recusou0112 !== diaBrasilia(new Date());
+  return recebidos.size + (pede0112 ? 1 : 0);
+}
+
 /* ---------- Busca e sugestões ---------- */
 
 /** Resultado de busca / sugestão: só dados públicos. */

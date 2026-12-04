@@ -4,6 +4,7 @@
  * o paciente guarda o nome da classe em `classe`.
  */
 import { banco, umaVez } from "./db";
+import { emCache } from "./cache";
 import { NOME_PADRAO, type Classe } from "./classes-base";
 
 export * from "./classes-base";
@@ -54,13 +55,13 @@ export async function colecaoClasses() {
   return col;
 }
 
-export async function listarClasses(): Promise<Classe[]> {
-  return (await colecaoClasses()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray();
+export function listarClasses(): Promise<Classe[]> {
+  return emCache("classes", async () => (await colecaoClasses()).find({}, { projection: { _id: 0 } }).sort({ ordem: 1 }).toArray());
 }
 
 /** Classe pelo nome guardado no paciente (sem catálogo, devolve um carimbo neutro). */
 export async function classePorNome(nome: string): Promise<Classe> {
-  const c = await (await colecaoClasses()).findOne({ nome }, { projection: { _id: 0 } });
+  const c = (await listarClasses()).find((x) => x.nome === nome);
   return c ?? { id: "", nome, descricao: "", cor: "#8a3b2e", figurinha: 1, ordem: 0 };
 }
 

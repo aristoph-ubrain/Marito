@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { limparCache } from "@/lib/cache";
 import { coordenadorDaSessao } from "@/lib/dal";
 import { colecaoEntidades, ehEntidade, LIMITE_DESCRICAO_ENTIDADE, LIMITE_NOME_ENTIDADE, MAX_LUAS_ENTREGA } from "@/lib/entidades";
 import { registrar } from "@/lib/historico";
@@ -21,6 +22,7 @@ export async function deixarLuas(prontuario: string, qtd: number): Promise<Respo
   await registrar(prontuario, [
     { em: new Date(), tipo: "ac", codigo: "LN-L", texto: qtd === 1 ? "Uma Lua Negra foi deixada no leito." : `${qtd} Luas Negras foram deixadas no leito.` },
   ]);
+  limparCache();
   revalidatePath("/coordenacao/entidades");
   revalidatePath("/", "layout");
   return { ok: true, msg: `${qtd === 1 ? "1 Lua Negra deixada" : `${qtd} Luas Negras deixadas`} no leito do ${prontuario}.` };
@@ -34,6 +36,7 @@ export async function salvarEntidade(id: string, nome: string, descricao: string
   const d = typeof descricao === "string" ? descricao.replace(/\s+/g, " ").trim().slice(0, LIMITE_DESCRICAO_ENTIDADE) : "";
   if (!n) return { ok: false, erro: "Dê um nome à entidade." };
   await (await colecaoEntidades()).updateOne({ id }, { $set: { id, nome: n, descricao: d, editadaEm: new Date(), autor: quem.nome } }, { upsert: true });
+  limparCache();
   revalidatePath("/coordenacao/entidades");
   revalidatePath("/", "layout");
   return { ok: true, msg: "Entidade salva. Quem já a tem vê o texto novo." };
@@ -43,6 +46,7 @@ export async function restaurarEntidade(id: string): Promise<Resposta> {
   if (!(await coordenadorDaSessao())) return SEM_ACESSO;
   if (!ehEntidade(id)) return { ok: false, erro: "Entidade inválida." };
   await (await colecaoEntidades()).deleteOne({ id });
+  limparCache();
   revalidatePath("/coordenacao/entidades");
   revalidatePath("/", "layout");
   return { ok: true, msg: "Entidade voltou ao texto original." };

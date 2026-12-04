@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { limparCache } from "@/lib/cache";
 import { NOMES_ALAS } from "@/lib/alas";
 import { coordenadorDaSessao } from "@/lib/dal";
 import { AREA_FIXA, colecaoDiario, ehNumeroPagina, LIMITE_TEXTO_PAGINA } from "@/lib/diario";
@@ -23,6 +24,7 @@ export async function salvarPagina(dados: { n: number; data: string; area: strin
     { $set: { n: dados.n, data, area, texto, outra: !!dados.outra, editadaEm: new Date(), autor: quem.nome } },
     { upsert: true },
   );
+  limparCache();
   revalidatePath("/coordenacao/diario");
   revalidatePath("/diario");
   return { ok: true, msg: `${nome(dados.n)} salva. Quem já tem a página lê o texto novo.` };
@@ -33,6 +35,7 @@ export async function restaurarPagina(n: number): Promise<Resposta> {
   if (!(await coordenadorDaSessao())) return SEM_ACESSO;
   if (!ehNumeroPagina(n)) return { ok: false, erro: "Página inválida." };
   await (await colecaoDiario()).deleteOne({ n });
+  limparCache();
   revalidatePath("/coordenacao/diario");
   revalidatePath("/diario");
   return { ok: true, msg: `${nome(n)} voltou ao texto original.` };

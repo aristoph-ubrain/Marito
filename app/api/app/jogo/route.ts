@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { listarAvisos } from "@/lib/avisos";
 import { aguardaCapitulo, alaAcessivel, listarAlas } from "@/lib/alas";
 import { erro, json, opcoes, pacienteParaApp, prontuarioDoPedido, SEM_TOKEN } from "@/lib/app-api";
 import { revelaAlaZero } from "@/lib/habilidades";
@@ -8,7 +10,7 @@ import { CAPITULO_PAGINA, letraDa, listarPaginas, personalizar, proximaPagina, U
 import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
 import { naoLidos } from "@/lib/bilhetes";
-import { listarConvivio } from "@/lib/convivio";
+import { contarPedidos } from "@/lib/convivio";
 
 export const OPTIONS = opcoes;
 
@@ -20,21 +22,29 @@ function nomeSecreto(nome: string, nivel: number) {
 
 /**
  * GET (com token) → tudo o que o app guarda para jogar: paciente, quadro de missões e áreas.
- * O app chama ao abrir e depois de cada ação; entre uma e outra, joga com esta cópia.
+ * O app chama ao abrir, ao voltar depois de um tempo fora e quando o nível/papéis/sais mudam.
+ *
+ * ?v=<versão>: o app já tem esse quadro (missões, áreas, capítulo, papéis, sais); se nada mudou,
+ *   volta só o paciente e as marcas, sem repetir o resto.
+ * ?avisos=1: inclui o relatório de ausência (evita uma segunda consulta ao abrir o app).
  */
 export async function GET(req: Request) {
   const prontuario = await prontuarioDoPedido(req);
   if (!prontuario) return SEM_TOKEN();
-  const [p, alas, missoes, paginas, reduzidos, bilhetes, convivio] = await Promise.all([
+  const url = new URL(req.url);
+  const [p, alas, missoes, paginas, reduzidos, bilhetes] = await Promise.all([
     sincronizarPaciente(prontuario),
     listarAlas(),
     listarMissoesPublicadas(),
     listarPaginas(),
     listarEntidades(),
     naoLidos(prontuario),
-    listarConvivio(prontuario),
   ]);
   if (!p) return erro("Paciente não encontrado.", 404);
+  const [pedidos, relatorio] = await Promise.all([
+    contarPedidos(prontuario, p),
+    url.searchParams.get("avisos") === "1" ? listarAvisos(prontuario) : null,
+  ]);
   const cap = capituloDoPaciente(p);
 
   const ve = revelaAlaZero(p.atributos);
@@ -80,10 +90,7 @@ export async function GET(req: Request) {
   // Reduzidos: todos com nome e raridade; a fala só de quem já foi queimado.
   const sais = reduzidos.map((r) => ({ id: r.id, nome: r.nome, raridade: r.raridade, descricao: r.descricao, fala: p.entidades[r.id] ? r.fala : null }));
 
-  return json({
-    ok: true,
-    agora: Date.now(),
-    paciente: pacienteParaApp(p),
+  const quadro = {
     missoes: missoes.filter((m) => !secretas.has(m.local)),
     areas,
     capitulo: {
@@ -102,7 +109,18 @@ export async function GET(req: Request) {
     papeis,
     proximaPagina: prox ? { n: prox.n, area: prox.area } : null,
     sais,
+  };
+  const v = createHash("sha1").update(JSON.stringify(quadro)).digest("base64url").slice(0, 16);
+  const igual = url.searchParams.get("v") === v;
+
+  return json({
+    ok: true,
+    agora: Date.now(),
+    paciente: pacienteParaApp(p),
+    v,
+    ...(igual ? {} : quadro),
     // Marcas da guia MAIS: bilhetes não lidos e pedidos de convívio esperando resposta.
-    pendencias: { bilhetes, pedidos: convivio.recebidos.length },
+    pendencias: { bilhetes, pedidos },
+    ...(relatorio?.itens.length ? { relatorio } : {}),
   });
 }

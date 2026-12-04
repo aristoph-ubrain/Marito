@@ -1,4 +1,5 @@
 import { NIVEL_PADRAO_ALA } from "./alas";
+import { emCache } from "./cache";
 import type { ChaveAtributo, Missao } from "./atributos";
 import { banco } from "./db";
 
@@ -44,7 +45,10 @@ export async function buscarOrdem(codigo: string): Promise<Ordem | null> {
 }
 
 /** Só as publicadas, já no formato que o quadro do paciente usa. */
-export async function listarMissoesPublicadas(): Promise<Missao[]> {
+export function listarMissoesPublicadas(): Promise<Missao[]> {
+  return emCache("missoes", buscarMissoesPublicadas);
+}
+async function buscarMissoesPublicadas(): Promise<Missao[]> {
   const c = await colecao();
   const ordens = await c.find({ situacao: "pub" }, { projection: { _id: 0 } }).sort({ codigo: 1 }).toArray();
   return ordens.map((o) => ({

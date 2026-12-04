@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { limparCache } from "@/lib/cache";
 import { NOMES_ALAS } from "@/lib/alas";
 import { banco } from "@/lib/db";
 import { coordenadorDaSessao } from "@/lib/dal";
@@ -10,6 +11,7 @@ type DadosOrdem = Pick<Ordem, "titulo" | "ala" | "descricao" | "nivel" | "xp" | 
 type Resultado = { ok: true; codigo: string } | { ok: false; erro: string };
 
 function atualizarTelas() {
+  limparCache();
   revalidatePath("/coordenacao/missoes");
   revalidatePath("/missoes");
   revalidatePath("/alas");
