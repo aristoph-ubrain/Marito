@@ -1,6 +1,6 @@
 /**
  * Bilhetes entre pacientes do mesmo convívio.
- * Regras: chegam na hora, 2 por dia por paciente, somem em 24 h (índice TTL),
+ * Regras: chegam na hora, 10 por dia por paciente, somem em 24 h (índice TTL),
  * cada lado pode rasgar o seu. A coordenação não tem acesso aos bilhetes.
  */
 import { ObjectId } from "mongodb";
@@ -10,7 +10,7 @@ import { colecaoPacientes } from "./pacientes";
 import { diaBrasilia, horaBrasilia } from "./regras";
 
 export const LIMITE_BILHETE = 200;
-export const BILHETES_POR_DIA = 2;
+export const BILHETES_POR_DIA = 10;
 const VALIDADE_S = 24 * 60 * 60;
 
 type Doc = {
