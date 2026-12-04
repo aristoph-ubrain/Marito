@@ -7,6 +7,8 @@ import { CAPITULOS, capituloDoPaciente, papeisDoCapitulo } from "@/lib/capitulos
 import { CAPITULO_PAGINA, letraDa, listarPaginas, personalizar, proximaPagina, ULTIMA, VERSO } from "@/lib/diario";
 import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
+import { naoLidos } from "@/lib/bilhetes";
+import { listarConvivio } from "@/lib/convivio";
 
 export const OPTIONS = opcoes;
 
@@ -23,12 +25,14 @@ function nomeSecreto(nome: string, nivel: number) {
 export async function GET(req: Request) {
   const prontuario = await prontuarioDoPedido(req);
   if (!prontuario) return SEM_TOKEN();
-  const [p, alas, missoes, paginas, reduzidos] = await Promise.all([
+  const [p, alas, missoes, paginas, reduzidos, bilhetes, convivio] = await Promise.all([
     sincronizarPaciente(prontuario),
     listarAlas(),
     listarMissoesPublicadas(),
     listarPaginas(),
     listarEntidades(),
+    naoLidos(prontuario),
+    listarConvivio(prontuario),
   ]);
   if (!p) return erro("Paciente não encontrado.", 404);
   const cap = capituloDoPaciente(p);
@@ -98,5 +102,7 @@ export async function GET(req: Request) {
     papeis,
     proximaPagina: prox ? { n: prox.n, area: prox.area } : null,
     sais,
+    // Marcas da guia MAIS: bilhetes não lidos e pedidos de convívio esperando resposta.
+    pendencias: { bilhetes, pedidos: convivio.recebidos.length },
   });
 }
