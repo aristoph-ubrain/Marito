@@ -11,6 +11,7 @@ type Nota = { id: string; capitulo: number; texto: string; quando: (p: PacienteJ
 
 const NOTAS: Nota[] = [
   { id: "c1-internacao", capitulo: 1, quando: () => true, texto: "Paciente admitido em bom estado geral, orientado. Refere não ter família na região; o sobrenome diz o contrário." },
+  { id: "c1-anomalo", capitulo: 1, quando: (p) => p.xpTotal > 0, texto: "Classificado ANÔMALO, como todo paciente que chega pelo Programa. Perguntei à direção o que há de anômalo nele. Responderam: \"Ainda nada.\"" },
   { id: "c1-nivel2", capitulo: 1, quando: (p) => p.nivel >= 2, texto: "Perguntou quando o hospital foi construído. Respondi 1974. Ele disse: \"Antes disso.\"" },
   { id: "c2-sal", capitulo: 2, quando: (p) => Object.keys(p.entidades).length > 0, texto: "Achado pó azulado sob o leito. Mandei ao laboratório. O frasco voltou cheio de novo." },
   { id: "c2-nivel4", capitulo: 2, quando: (p) => p.nivel >= 4, texto: "Vínculo acima da média. É a coluna que o doador exigiu em 1974. Nunca entendi para que serve." },

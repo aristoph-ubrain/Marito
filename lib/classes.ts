@@ -9,11 +9,16 @@ import { NOME_PADRAO, type Classe } from "./classes-base";
 export * from "./classes-base";
 
 const INICIAIS: Classe[] = [
-  { id: "anomalo", nome: NOME_PADRAO, descricao: "Classificação de entrada. Comportamento fora dos padrões, ainda sem perfil definido.", cor: "#8a3b2e", figurinha: 1, padrao: true, ordem: 1 },
-  { id: "invocador", nome: "INVOCADOR", descricao: "Relata contato com presenças que respondem quando chamadas.", cor: "#5a3a6e", figurinha: 4, ordem: 2 },
-  { id: "ocultista", nome: "OCULTISTA", descricao: "Coleciona símbolos e leituras proibidas. Escreve nas paredes durante o sono.", cor: "#2c4a8a", figurinha: 5, ordem: 3 },
-  { id: "possuido", nome: "POSSUÍDO", descricao: "Episódios em que outra voz assume. Não reconhece o próprio nome nesses períodos.", cor: "#2b2620", figurinha: 6, ordem: 4 },
+  { id: "anomalo", nome: NOME_PADRAO, descricao: "Classificação de entrada do Programa de Avaliação Contínua. Dada a quem chega sem queixa que justifique a internação. Revista quando o caso se define.", cor: "#8a3b2e", figurinha: 1, padrao: true, ordem: 1 },
 ];
+
+/** Classes do catálogo antigo, que não existem na história de Cosme (saem do banco; quem tinha volta à padrão). */
+const ANTIGAS = [
+  { id: "invocador", nome: "INVOCADOR" },
+  { id: "ocultista", nome: "OCULTISTA" },
+  { id: "possuido", nome: "POSSUÍDO" },
+];
+const DESCRICAO_ANTIGA_PADRAO = "Classificação de entrada. Comportamento fora dos padrões, ainda sem perfil definido.";
 
 /** Classes que a história de Cosme dá ao paciente (criadas se faltarem, sem mexer nas outras). */
 const DA_HISTORIA: Classe[] = [
@@ -34,6 +39,17 @@ export async function colecaoClasses() {
       DA_HISTORIA.map((c) => ({ updateOne: { filter: { id: c.id }, update: { $setOnInsert: { ...c } }, upsert: true } })),
       { ordered: false },
     );
+  });
+  await umaVez("classes:sem-antigas", async () => {
+    const db = await banco();
+    const padrao = (await col.findOne({ padrao: true }, { projection: { nome: 1 } }))?.nome ?? NOME_PADRAO;
+    await db.collection("pacientes").updateMany(
+      { classe: { $in: ANTIGAS.map((c) => c.nome) } },
+      { $set: { classe: padrao, classeMotivo: "Classificação revista pelo Programa de Avaliação Contínua." } },
+    );
+    await col.deleteMany({ id: { $in: ANTIGAS.map((c) => c.id) } });
+    // A descrição nova da classe de entrada só entra se o autor não tiver mudado a antiga.
+    await col.updateOne({ id: "anomalo", descricao: DESCRICAO_ANTIGA_PADRAO }, { $set: { descricao: INICIAIS[0].descricao } });
   });
   return col;
 }
