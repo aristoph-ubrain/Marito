@@ -8,13 +8,16 @@ import type { Avisos as DadosAvisos, Aviso } from "@/lib/avisos";
 
 const INTERVALO_MS = 20_000;
 const ETIQUETA: Record<Aviso["tipo"], { rotulo: string; cor: string; acao: string }> = {
+  missao: { rotulo: "ORDENS", cor: "var(--color-verde)", acao: "QUADRO" },
+  nivel: { rotulo: "NÍVEL", cor: "var(--color-verde)", acao: "AVALIAR" },
+  capitulo: { rotulo: "CAPÍTULO", cor: "var(--color-carimbo)", acao: "VER" },
+  papel: { rotulo: "PAPÉIS", cor: "var(--color-caneta)", acao: "LER" },
+  sal: { rotulo: "SAIS", cor: "var(--color-caneta)", acao: "QUEIMAR" },
   convivio: { rotulo: "CONVÍVIO", cor: "var(--color-caneta)", acao: "RESPONDER" },
-  chat: { rotulo: "CHAT", cor: "var(--color-tinta)", acao: "ABRIR" },
+  bilhete: { rotulo: "BILHETES", cor: "var(--color-tinta)", acao: "LER" },
   area: { rotulo: "ÁREAS", cor: "var(--color-ocre)", acao: "PLANTA" },
   equipe: { rotulo: "EQUIPE", cor: "var(--color-carimbo)", acao: "VER" },
   classe: { rotulo: "CLASSIFICAÇÃO", cor: "var(--color-carimbo)", acao: "FICHA" },
-  diario: { rotulo: "DIÁRIO", cor: "var(--color-caneta)", acao: "LER" },
-  lua: { rotulo: "LUA NEGRA", cor: "#3a3440", acao: "INVOCAR" },
 };
 
 /** Botão AVISOS no cabeçalho (todas as telas do paciente) e a folha "Enquanto você esteve fora". Atualiza sozinho. */

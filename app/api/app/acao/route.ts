@@ -29,6 +29,7 @@ const ACOES = {
   dispensarSugestao: (a: unknown[]) => acoes.dispensar(a[0] as string),
   escreverBilhete: (a: unknown[]) => acoes.escreverBilhete(a[0] as string, a[1] as string),
   rasgarBilhete: (a: unknown[]) => acoes.rasgar(a[0] as string),
+  cienteAvisos: () => acoes.cienteAvisos(),
   escolherFinal: (a: unknown[]) => acoes.escolherFinal(a[0] as "aceitar" | "resistir"),
 } as const;
 

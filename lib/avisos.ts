@@ -1,14 +1,19 @@
 /**
- * Avisos internos do paciente: o que mudou desde o último "CIENTE".
- * Assuntos: classificação, convívio, chat, áreas e equipe. A linha das 03:17 aparece sempre (narrativa).
+ * Avisos internos do paciente (relatório de ausência do app): o que mudou desde o último "CIENTE".
  */
-import { contarMensagensDesde } from "./chat";
+import { naoLidos } from "./bilhetes";
 import { colecaoConvivio } from "./convivio";
 import { banco, umaVez } from "./db";
 import { buscarPaciente, colecaoPacientes } from "./pacientes";
 import { dataCurta, diaBrasilia, horaBrasilia } from "./regras";
 
-export type Aviso = { tipo: "convivio" | "chat" | "area" | "equipe" | "classe" | "diario" | "lua"; texto: string; detalhe?: string; href: string };
+export type Aviso = {
+  tipo: "missao" | "nivel" | "capitulo" | "papel" | "sal" | "convivio" | "bilhete" | "classe" | "equipe" | "area";
+  texto: string;
+  detalhe?: string;
+  /** Tela do app que trata do assunto. */
+  href: string;
+};
 export type Avisos = { desde: string; itens: Aviso[]; linha0317: string | null };
 
 async function colecaoAreas() {
@@ -25,7 +30,12 @@ export async function registrarAvisosArea(textos: string[]) {
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const dois = (n: number) => String(n).padStart(2, "0");
 
+/**
+ * Relatório de ausência: o que aconteceu desde o último "CIENTE" (missões que terminaram com o app
+ * fechado, níveis, capítulo novo, papéis, frascos, convívio, bilhetes, reclassificação, anotações).
+ */
 export async function listarAvisos(eu: string): Promise<Avisos | null> {
   const p = await buscarPaciente(eu);
   if (!p) return null;
@@ -33,41 +43,43 @@ export async function listarAvisos(eu: string): Promise<Avisos | null> {
   const agora = new Date();
   const itens: Aviso[] = [];
 
-  // Classificação: reclassificação feita pela coordenação.
+  // Do livro de ocorrências: missões concluídas, níveis e capítulos desde então.
+  const registros = await (await banco())
+    .collection<{ prontuario: string; em: Date; tipo: string; codigo: string; texto: string; xp?: number; vezes?: number }>("historico")
+    .find({ prontuario: eu, em: { $gt: desde } }, { projection: { _id: 0 } })
+    .toArray();
+  const missoes = registros.filter((r) => r.tipo === "os");
+  if (missoes.length) {
+    const vezes = missoes.reduce((s, r) => s + (r.vezes ?? 1), 0);
+    const xp = missoes.reduce((s, r) => s + (r.xp ?? 0), 0);
+    itens.push({ tipo: "missao", texto: plural(vezes, "ordem concluída", "ordens concluídas"), detalhe: `+${xp.toLocaleString("pt-BR")} XP`, href: "/missoes" });
+  }
+  const niveis = registros.filter((r) => r.codigo.startsWith("EV-N"));
+  if (niveis.length) itens.push({ tipo: "nivel", texto: `Nível ${dois(p.nivel)}`, detalhe: plural(niveis.length * 3, "ponto de atributo novo", "pontos de atributo novos"), href: "/atributos" });
+  for (const c of registros.filter((r) => r.codigo.startsWith("CAP-")).sort((a, b) => +a.em - +b.em))
+    itens.push({ tipo: "capitulo", texto: c.texto.split(". ")[0], detalhe: c.texto.split(". ").slice(1).join(". "), href: "/missoes" });
+
+  // Classificação.
   if (p.classeEm && new Date(p.classeEm) > desde) {
-    itens.push({
-      tipo: "classe",
-      texto: `Reclassificação: ${p.classeAnterior ?? "—"} → ${p.classe}`,
-      detalhe: p.classeMotivo ? `Motivo: ${p.classeMotivo}` : undefined,
-      href: "/ficha",
-    });
+    itens.push({ tipo: "classe", texto: `Reclassificação: ${p.classeAnterior ?? "—"} → ${p.classe}`, detalhe: p.classeMotivo, href: "/ficha" });
   }
 
-  // Diário: páginas achadas nas missões.
+  // Papéis de Cosme achados nas ordens.
   const achadas = p.paginas.filter((x) => new Date(x.em) > desde);
   if (achadas.length) {
     itens.push({
-      tipo: "diario",
-      texto: plural(achadas.length, "página do diário encontrada", "páginas do diário encontradas"),
-      detalhe: achadas.map((x) => `Pág. ${String(x.n).padStart(2, "0")} · ${x.area}`).join(" · "),
-      href: "/diario",
+      tipo: "papel",
+      texto: plural(achadas.length, "papel de Cosme encontrado", "papéis de Cosme encontrados"),
+      detalhe: achadas.map((x) => `Pág. ${dois(x.n)} · ${x.area}`).join(" · "),
+      href: "/papeis",
     });
   }
 
-  // Luas Negras: achadas nas ordens ou deixadas pela coordenação.
-  const luas = p.luasRecebidas.filter((x) => new Date(x.em) > desde);
-  const achadasLua = luas.filter((x) => x.origem === "missao").reduce((s, x) => s + x.qtd, 0);
-  const deixadas = luas.filter((x) => x.origem === "mestre").reduce((s, x) => s + x.qtd, 0);
-  if (achadasLua || deixadas) {
-    itens.push({
-      tipo: "lua",
-      texto: [achadasLua ? plural(achadasLua, "Lua Negra achada nas ordens", "Luas Negras achadas nas ordens") : "", deixadas ? `${deixadas === 1 ? "uma lua foi deixada" : `${deixadas} luas foram deixadas`} no seu leito` : ""].filter(Boolean).join(" · "),
-      detalhe: `Guardadas: ${p.luas}`,
-      href: "/entidades",
-    });
-  }
+  // Frascos de sais achados nas ordens.
+  const frascos = p.luasRecebidas.filter((x) => new Date(x.em) > desde).reduce((s, x) => s + x.qtd, 0);
+  if (frascos) itens.push({ tipo: "sal", texto: plural(frascos, "frasco de pó azulado achado", "frascos de pó azulado achados"), detalhe: `Guardados: ${p.luas}`, href: "/sais" });
 
-  // Convívio: pedidos recebidos e pedidos meus aceitos desde então (e o 0112, que insiste).
+  // Convívio: pedidos recebidos e pedidos meus aceitos (e o 0112, que insiste até a escolha final).
   const conv = await colecaoConvivio();
   const [recebidos, aceitos] = await Promise.all([
     conv.find({ para: eu, estado: "pendente", criadoEm: { $gt: desde } }).toArray(),
@@ -76,24 +88,22 @@ export async function listarAvisos(eu: string): Promise<Avisos | null> {
   const nomes = async (ids: string[]) =>
     ids.length ? (await (await colecaoPacientes()).find({ prontuario: { $in: ids } }, { projection: { _id: 0, nome: 1 } }).toArray()).map((d) => d.nome.split(" ")[0]) : [];
   const pedidos = await nomes(recebidos.map((v) => v.de));
-  if (!p.aceitou0112 && p.recusou0112 !== diaBrasilia(agora)) pedidos.push("████████");
+  if (!p.final && !p.aceitou0112 && p.recusou0112 !== diaBrasilia(agora)) pedidos.push("████████");
   if (pedidos.length) itens.push({ tipo: "convivio", texto: plural(pedidos.length, "pedido de convívio", "pedidos de convívio"), detalhe: pedidos.join(" · "), href: "/convivio" });
   if (aceitos.length) {
     const quem = await nomes(aceitos.map((v) => v.para));
     itens.push({ tipo: "convivio", texto: `${quem.join(", ")} ${aceitos.length === 1 ? "aceitou" : "aceitaram"} seu convívio`, href: "/convivio" });
   }
 
-  // Chat: mensagens de outros desde então.
-  const chat = await contarMensagensDesde(desde, eu);
-  if (chat.total) {
-    itens.push({ tipo: "chat", texto: `${plural(chat.total, "mensagem", "mensagens")} no canal geral`, detalhe: chat.coordenacao ? `${chat.coordenacao} da Coordenação` : undefined, href: "/chat" });
-  }
+  // Bilhetes ainda não lidos.
+  const bilhetes = await naoLidos(eu);
+  if (bilhetes) itens.push({ tipo: "bilhete", texto: plural(bilhetes, "bilhete não lido", "bilhetes não lidos"), href: "/bilhetes" });
 
   // Áreas: mudanças feitas pela coordenação.
   const areas = await (await colecaoAreas()).find({ em: { $gt: desde } }).sort({ em: -1 }).limit(6).toArray();
-  if (areas.length) itens.push({ tipo: "area", texto: [...new Set(areas.map((a) => a.texto))].join(" · "), href: "/alas" });
+  if (areas.length) itens.push({ tipo: "area", texto: [...new Set(areas.map((a) => a.texto))].join(" · "), href: "/areas" });
 
-  // Equipe: anotações novas na ficha.
+  // Anotações novas na ficha (Dr. Aristoph).
   const notas = p.anotacoes.filter((a) => new Date(a.em) > desde);
   if (notas.length) {
     const ultima = notas[notas.length - 1];
@@ -103,8 +113,8 @@ export async function listarAvisos(eu: string): Promise<Avisos | null> {
   return {
     desde: `${dataCurta(desde)}, ${horaBrasilia(desde)}`,
     itens,
-    // Sempre presente depois das 03:17 do dia.
-    linha0317: horaBrasilia(agora) >= "03:17" ? "03:17 · Seu prontuário foi consultado." : null,
+    // Narrativa: depois das 03:17 do dia (e antes da escolha no porão).
+    linha0317: !p.final && horaBrasilia(agora) >= "03:17" ? "03:17 · Seu prontuário foi consultado." : null,
   };
 }
 
