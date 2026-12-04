@@ -21,6 +21,7 @@ async function Editor({ searchParams }: { searchParams: Promise<{ codigo?: strin
               nivel: nivelDaOrdem(ordem),
               xp: ordem.xp,
               duracao: ordem.duracao,
+              cosme: ordem.cosme ?? null,
               publicada: ordem.situacao === "pub",
               protegida: !!ordem.protegida,
             }

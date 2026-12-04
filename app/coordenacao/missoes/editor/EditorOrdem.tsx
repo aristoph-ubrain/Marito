@@ -16,6 +16,7 @@ export type OrdemInicial = {
   nivel: number;
   xp: number;
   duracao: number;
+  cosme: { titulo: string; descricao: string } | null;
   publicada: boolean;
   protegida: boolean;
 };
@@ -28,6 +29,8 @@ export function EditorOrdem({ inicial }: { inicial: OrdemInicial | null }) {
   const [nivel, setNivel] = useState(inicial?.nivel ?? 1);
   const [xp, setXp] = useState(inicial?.xp ?? 50);
   const [duracao, setDuracao] = useState(inicial?.duracao ?? 20);
+  const [cosmeTitulo, setCosmeTitulo] = useState(inicial?.cosme?.titulo ?? "");
+  const [cosmeDescricao, setCosmeDescricao] = useState(inicial?.cosme?.descricao ?? "");
   const [salvando, iniciar] = useTransition();
   const [msg, setMsg] = useState<{ texto: string; ok: boolean } | null>(null);
   const bloqueada = !!inicial?.protegida;
@@ -36,7 +39,7 @@ export function EditorOrdem({ inicial }: { inicial: OrdemInicial | null }) {
   const salvar = (publicar: boolean) => {
     setMsg(null);
     iniciar(async () => {
-      const r = await salvarOrdem({ titulo, ala, descricao, nivel, xp, duracao }, publicar, inicial?.codigo);
+      const r = await salvarOrdem({ titulo, ala, descricao, nivel, xp, duracao, cosme: { titulo: cosmeTitulo, descricao: cosmeDescricao } }, publicar, inicial?.codigo);
       if (!r.ok) return setMsg({ texto: r.erro, ok: false });
       router.push("/coordenacao/missoes");
       router.refresh();
@@ -106,6 +109,17 @@ export function EditorOrdem({ inicial }: { inicial: OrdemInicial | null }) {
             </select>
           </div>
         </div>
+
+        <div className="flex flex-col gap-2 border-[1.5px] border-dashed border-tinta p-3">
+          <span className="rotulo">VOZ DE COSME (opcional)</span>
+          <span className="text-[11px] leading-snug opacity-75">
+            Como a ordem aparece no modo Cosme, para quem aceitou no porão: a mesma tarefa, escrita por ele. Em branco, vale o texto normal.
+          </span>
+          <label htmlFor="cosme-titulo" className="rotulo">TÍTULO NA VOZ DE COSME</label>
+          <input id="cosme-titulo" className="campo" maxLength={80} placeholder="Ex.: Separar os frascos que ainda respondem" value={cosmeTitulo} onChange={(e) => { setCosmeTitulo(e.target.value); setMsg(null); }} />
+          <label htmlFor="cosme-descricao" className="rotulo">DESCRIÇÃO NA VOZ DE COSME</label>
+          <textarea id="cosme-descricao" className="campo" rows={2} maxLength={500} placeholder="Ex.: Os outros, guardar no frio." value={cosmeDescricao} onChange={(e) => setCosmeDescricao(e.target.value)} />
+        </div>
       </fieldset>
 
       <div className="flex flex-col gap-1.5">
@@ -121,6 +135,13 @@ export function EditorOrdem({ inicial }: { inicial: OrdemInicial | null }) {
             <span><b>Recompensa:</b> +{xp} XP</span><span>Duração {duracaoTexto(duracao)}</span>
           </div>
         </div>
+        {cosmeTitulo.trim() && (
+          <div className="flex flex-col gap-1 border-[1.5px] border-tinta bg-[#ead9ae] p-3 text-[#4a3220]">
+            <span className="text-[11px] tracking-[1px]">NO MODO COSME</span>
+            <b className="font-normal italic">{cosmeTitulo}</b>
+            {cosmeDescricao && <p className="m-0 text-xs italic leading-snug">{cosmeDescricao}</p>}
+          </div>
+        )}
       </div>
 
       {msg && (

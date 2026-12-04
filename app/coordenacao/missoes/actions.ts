@@ -6,7 +6,7 @@ import { banco } from "@/lib/db";
 import { coordenadorDaSessao } from "@/lib/dal";
 import { proximoCodigo, type Ordem } from "@/lib/ordens";
 
-type DadosOrdem = Pick<Ordem, "titulo" | "ala" | "descricao" | "nivel" | "xp" | "duracao">;
+type DadosOrdem = Pick<Ordem, "titulo" | "ala" | "descricao" | "nivel" | "xp" | "duracao" | "cosme">;
 type Resultado = { ok: true; codigo: string } | { ok: false; erro: string };
 
 function atualizarTelas() {
@@ -25,7 +25,12 @@ function validar(d: DadosOrdem): string | DadosOrdem {
   if (!Number.isInteger(d.nivel) || (d.nivel as number) < 1 || (d.nivel as number) > 999) return "Nível mínimo inválido.";
   if (!Number.isInteger(d.xp) || d.xp < 0 || d.xp > 100000) return "Recompensa de XP inválida.";
   if (!Number.isInteger(d.duracao) || d.duracao < 5 || d.duracao > 24 * 60 * 60) return "Duração inválida.";
+  // Voz de Cosme (opcional): a mesma ordem como aparece no modo Cosme, depois de aceitar no porão.
+  const cosmeTitulo = typeof d.cosme?.titulo === "string" ? d.cosme.titulo.trim().slice(0, 80) : "";
+  const cosmeDescricao = typeof d.cosme?.descricao === "string" ? d.cosme.descricao.trim().slice(0, 500) : "";
+  if (cosmeDescricao && !cosmeTitulo) return "Na voz de Cosme, escreva também o título.";
   return {
+    ...(cosmeTitulo ? { cosme: { titulo: cosmeTitulo, descricao: cosmeDescricao } } : {}),
     titulo,
     ala: d.ala,
     descricao,
@@ -50,7 +55,10 @@ export async function salvarOrdem(dados: DadosOrdem, publicar: boolean, codigo?:
     const atual = await col.findOne({ codigo });
     if (!atual) return { ok: false, erro: `${codigo}: ordem não encontrada.` };
     if (atual.protegida) return { ok: false, erro: `${codigo}: ordem protegida. Edição bloqueada.` };
-    await col.updateOne({ codigo }, { $set: { ...v, situacao: publicar ? "pub" : "ras", editadaEm: new Date() }, $unset: { requisitos: "" } });
+    await col.updateOne(
+      { codigo },
+      { $set: { ...v, situacao: publicar ? "pub" : "ras", editadaEm: new Date() }, $unset: { requisitos: "", ...(v.cosme ? {} : { cosme: "" }) } },
+    );
     atualizarTelas();
     return { ok: true, codigo };
   }
