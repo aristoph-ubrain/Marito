@@ -117,9 +117,9 @@ export const HABILIDADES: Record<ChaveAtributo, { nome: string; regra: string; a
     regra: "Abre segredos do hospital nos marcos.",
     agora: (v) => `${v >= 15 ? 3 : v >= 10 ? 2 : v >= 5 ? 1 : 0} segredo(s)`,
     marcos: [
-      { n: 5, texto: "As falas do ████████ no chat aparecem sem tarja" },
+      { n: 5, texto: "O remetente dos bilhetes do leito aparece sem tarja" },
       { n: 10, texto: "A ala sem registro aparece na planta antes do nível 8" },
-      { n: 15, texto: "Lê o que está escrito sob as tarjas da ficha" },
+      { n: 15, texto: "Lê o que está escrito sob as tarjas dos papéis" },
     ],
   },
   SOR: { nome: "Acaso", regra: "0,5% de chance por ponto de a missão contar duas vezes.", agora: (v) => pct(v * 0.5), marcos: [] },
