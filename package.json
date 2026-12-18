@@ -12,7 +12,8 @@
     "db:equipe": "node --env-file=.env.local scripts/criar-equipe.mjs",
     "db:resetar": "node --env-file=.env.local scripts/resetar-banco.mjs",
     "db:equipe:remover": "node --env-file=.env.local scripts/remover-equipe.mjs",
-    "db:resetar:tudo": "node --env-file=.env.local scripts/resetar-banco.mjs --tudo"
+    "db:resetar:tudo": "node --env-file=.env.local scripts/resetar-banco.mjs --tudo",
+    "db:apagar-pacientes": "node --env-file=.env.local scripts/apagar-pacientes.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
