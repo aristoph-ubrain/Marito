@@ -5,7 +5,7 @@
  */
 import { banco } from "./db";
 import { registrar, type NovoRegistro } from "./historico";
-import { buscarPaciente, colecaoPacientes, normalizar, type Paciente, type PacienteJogo } from "./pacientes";
+import { buscarPaciente, colecaoPacientes, normalizar, type EmCurso, type Paciente, type PacienteJogo } from "./pacientes";
 import {
   aplicarXp,
   BONUS_ACESSO_DIARIO,
@@ -109,9 +109,9 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
 
   if (missoesHoje !== p.missoesHoje) set.missoesHoje = missoesHoje;
 
-  // Missões concluídas, encadeadas pela fila (VIT 10) ou pela repetição (AGI 10) até o teto offline.
-  let em = p.emCurso;
-  let fila = p.fila;
+  // Missões concluídas, em todas as vagas (VIT 10: até 3 ao mesmo tempo), na ordem em que terminaram.
+  // Com a repetição (AGI 10), cada vaga recomeça a sua ordem, até o teto offline.
+  const vagas: (EmCurso | null)[] = [p.emCurso, ...p.paralelas];
   const limiteAuto = new Date(p.vistoEm).getTime() + tetoOfflineMin(atr) * 60 * 1000;
   const vezesPorOrdem: Record<string, number> = {};
   // Conclusões iguais no mesmo dia viram um lançamento só (com "vezes"), para não lotar o histórico.
@@ -124,7 +124,18 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
   let luaReg: NovoRegistro | null = null;
   let luaDia = "";
   let n = 0;
-  while (em && missaoConcluida(new Date(em.inicio), em.duracao, agora) && n++ < MAX_CONCLUSOES) {
+  while (n < MAX_CONCLUSOES) {
+    // A vaga cuja missão terminou primeiro (e já terminou).
+    let i = -1;
+    let menor = Infinity;
+    vagas.forEach((v, k) => {
+      if (!v || !missaoConcluida(new Date(v.inicio), v.duracao, agora)) return;
+      const t = new Date(v.inicio).getTime() + v.duracao * 1000;
+      if (t < menor) [menor, i] = [t, k];
+    });
+    if (i < 0) break;
+    n++;
+    const em = vagas[i]!;
     const fim = new Date(new Date(em.inicio).getTime() + em.duracao * 1000);
     const dobro = Math.random() < chanceDobro(atr);
     const vezes = dobro ? 2 : 1;
@@ -170,23 +181,21 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
       }
     }
 
-    // Próxima: primeiro a fila, depois a repetição. Nada começa depois do teto offline.
+    // Repetição: a mesma ordem recomeça nesta vaga. Nada começa depois do teto offline.
     const podeAuto = fim.getTime() <= limiteAuto;
-    if (podeAuto && auto.fila && automacaoLiberada("fila", atr) && fila.length) {
-      const [prox, ...resto] = fila;
-      fila = resto;
-      em = { ...prox, inicio: fim };
-    } else if (podeAuto && auto.repetir && automacaoLiberada("repetir", atr)) {
-      em = { ...em, inicio: fim };
-    } else em = null;
+    vagas[i] = podeAuto && auto.repetir && automacaoLiberada("repetir", atr) ? { ...em, inicio: fim } : null;
   }
+  // As que seguem em andamento, sem buracos: a primeira fica em emCurso, as outras em paralelas.
+  const rodando = vagas.filter((v): v is EmCurso => !!v);
+  // A fila antiga (até 18/12/2026) some no primeiro cálculo.
+  if (p.fila.length) set.fila = [];
   if (n > 0) {
     if (paginas !== p.paginas) Object.assign(set, { paginas, paginaNova });
     if (luasNovas)
       Object.assign(set, { luas, luasRecebidas: [...p.luasRecebidas, { em: agora, origem: "missao" as const, qtd: luasNovas }].slice(-20) });
     Object.assign(set, {
-      emCurso: em,
-      fila,
+      emCurso: rodando[0] ?? null,
+      paralelas: rodando.slice(1),
       missoesHoje,
       concluidas: Object.fromEntries(
         [...new Set([...Object.keys(p.concluidas), ...Object.keys(vezesPorOrdem)])].map((c) => [c, (p.concluidas[c] ?? 0) + (vezesPorOrdem[c] ?? 0)]),

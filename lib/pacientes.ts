@@ -42,7 +42,8 @@ export type Paciente = {
   missoesHoje?: { dia: string; n: number };
   bonusDia?: string; // último dia (Brasília) em que recebeu o bônus de acesso
   alasVisitadas?: string[];
-  emCurso?: EmCurso | null;
+  emCurso?: EmCurso | null; // a primeira das missões em andamento
+  paralelas?: EmCurso[]; // as outras missões ao mesmo tempo (VIT 10: até 2 além da primeira)
   concluidas?: Record<string, number>;
   diagnostico?: string;
   anotacoes?: Anotacao[];
@@ -51,7 +52,7 @@ export type Paciente = {
   aceitou0112?: boolean;
   avisosVistosEm?: Date; // último "CIENTE" nos avisos
   automacoes?: Automacoes; // interruptores das habilidades (marcos)
-  fila?: NaFila[]; // próximas ordens (VIT 10)
+  fila?: NaFila[]; // fila antiga (saiu em 18/12/2026); esvaziada no próximo cálculo
   ultimaDistribuicao?: Partial<Record<ChaveAtributo, number>>; // para o plano "repetir minha última"
   vistoEm?: Date; // último acesso: as automações param no teto offline depois dele
   classeAnterior?: string; // carimbo riscado na ficha
@@ -85,6 +86,7 @@ export function normalizar(p: Paciente): PacienteJogo {
     alasVisitadas: p.alasVisitadas ?? [AREA_INICIAL],
     local: p.local ?? p.ala,
     emCurso: p.emCurso ?? null,
+    paralelas: p.paralelas ?? [],
     concluidas: p.concluidas ?? {},
     diagnostico: p.diagnostico ?? "Em avaliação",
     anotacoes: p.anotacoes ?? [],

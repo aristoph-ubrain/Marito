@@ -7,7 +7,10 @@ import { ATRIBUTOS, CHAVES, nomeDe, type ChaveAtributo } from "./atributos";
 export type Valores = Record<ChaveAtributo, number>;
 
 export const PASSO_MARCO = 5;
+/** Antiga fila de ordens (VIT 10), trocada em 18/12/2026 pelas missões ao mesmo tempo. Fica só para o site antigo compilar. */
 export const TAMANHO_FILA = 3;
+/** VIT 10: quantas missões podem correr ao mesmo tempo. */
+export const VAGAS_MAX = 3;
 const TETO_BASE_MIN = 8 * 60;
 const MIN_POR_5_VIT = 30;
 const REDUCAO_MAX = 40;
@@ -38,11 +41,13 @@ export const xpComHabilidade = (xp: number, duracaoBase: number, a: Valores) => 
 export type Automacao = "repetir" | "fila" | "pontos";
 export const AUTOMACOES: Record<Automacao, { chave: ChaveAtributo; marco: number; texto: string }> = {
   repetir: { chave: "AGI", marco: 10, texto: "Repetir missão: ao terminar, a mesma ordem recomeça sozinha" },
-  fila: { chave: "VIT", marco: 10, texto: `Fila de ordens: até ${TAMANHO_FILA} missões em sequência` },
+  fila: { chave: "VIT", marco: 10, texto: `Missões ao mesmo tempo: até ${VAGAS_MAX}, cada uma no seu tempo` },
   pontos: { chave: "CON", marco: 10, texto: "Distribuição automática dos pontos de nível, por um plano" },
 };
 export const ehAutomacao = (k: unknown): k is Automacao => typeof k === "string" && k in AUTOMACOES;
 export const automacaoLiberada = (k: Automacao, a: Valores) => a[AUTOMACOES[k].chave] >= AUTOMACOES[k].marco;
+/** Quantas missões o paciente pode ter em andamento: 3 com VIT 10, senão 1. Não tem interruptor. */
+export const vagasDe = (a: Valores) => (automacaoLiberada("fila", a) ? VAGAS_MAX : 1);
 
 export type Plano = { tipo: "igual" } | { tipo: "um"; chave: ChaveAtributo } | { tipo: "ultima" };
 export type Automacoes = { repetir?: boolean; fila?: boolean; pontos?: boolean; plano?: Plano };
@@ -104,7 +109,7 @@ export const HABILIDADES: Record<ChaveAtributo, { nome: string; regra: string; a
     nome: "Resistência",
     regra: "+30 min de teto offline a cada 5 pontos (base 8 h). As automações param depois desse tempo sem você entrar.",
     agora: (v) => horas(TETO_BASE_MIN + Math.floor(v / PASSO_MARCO) * MIN_POR_5_VIT),
-    marcos: [{ n: 10, texto: AUTOMACOES.fila.texto, auto: "fila" }],
+    marcos: [{ n: 10, texto: AUTOMACOES.fila.texto }],
   },
   CON: {
     nome: "Prontuário em dia",

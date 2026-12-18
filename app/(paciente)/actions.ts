@@ -23,6 +23,7 @@ import {
   duracaoComHabilidade,
   ehAutomacao,
   TAMANHO_FILA,
+  vagasDe,
   xpComHabilidade,
   type Automacao,
   type Plano,
@@ -132,12 +133,17 @@ export async function iniciarMissao(codigo: string): Promise<Resposta> {
     const ok = pend && !("erro" in pend) ? pend : null;
     const atual = ok ? { ...p, ...ok.set } : p;
 
-    if (atual.emCurso) return { erro: "Já existe uma atividade em andamento." };
+    // VIT 10: até 3 missões ao mesmo tempo (diferentes); sem ela, uma por vez.
+    const rodando = [atual.emCurso, ...atual.paralelas].filter((x): x is NonNullable<typeof x> => !!x);
+    if (rodando.some((x) => x.codigo === ordem.codigo)) return { erro: "Esta ordem já está em andamento." };
+    const vagas = vagasDe(atual.atributos);
+    if (rodando.length >= vagas) return { erro: vagas > 1 ? `Já há ${vagas} atividades em andamento.` : "Já existe uma atividade em andamento." };
     const erro = podeFazer(ordem, ala, atual);
     if (erro) return { erro };
+    const lista = [...rodando, { ...comHabilidades(ordem, atual), inicio: agora }];
 
     return {
-      set: { ...(ok?.set ?? {}), vistoEm: agora, emCurso: { ...comHabilidades(ordem, atual), inicio: agora } },
+      set: { ...(ok?.set ?? {}), vistoEm: agora, emCurso: lista[0], paralelas: lista.slice(1) },
       historico: ok?.historico,
       depois: ok?.depois,
     };
@@ -191,20 +197,20 @@ export async function removerDaFila(indice: number): Promise<Resposta> {
   return { ok: true };
 }
 
-export async function interromperMissao(): Promise<Resposta> {
+/** Interrompe uma das missões em andamento (pelo código; sem código, a primeira). */
+export async function interromperMissao(codigo?: string): Promise<Resposta> {
   const prontuario = await prontuarioDaSessao();
   if (!prontuario) return SEM_SESSAO;
   const r = await mutarPaciente(prontuario, (p, agora, ctx) => {
-    if (!p.emCurso) return null;
-    // Se já terminou, conclui em vez de interromper.
+    // Primeiro conclui o que já terminou (a ordem pedida pode ter acabado agora).
     const pend = calcularPendencias(p, agora, ctx);
-    if (pend && !("erro" in pend) && pend.set.emCurso !== undefined) return { ...pend, set: { ...pend.set, emCurso: null } };
-    // Com a fila ligada, a próxima ordem começa no lugar da interrompida.
-    if (p.automacoes.fila && automacaoLiberada("fila", p.atributos) && p.fila.length) {
-      const [prox, ...resto] = p.fila;
-      return { set: { emCurso: { ...prox, inicio: agora }, fila: resto, vistoEm: agora } };
-    }
-    return { set: { emCurso: null } };
+    const ok = pend && !("erro" in pend) ? pend : null;
+    const atual = ok ? { ...p, ...ok.set } : p;
+    const rodando = [atual.emCurso, ...atual.paralelas].filter((x): x is NonNullable<typeof x> => !!x);
+    const alvo = typeof codigo === "string" ? rodando.findIndex((x) => x.codigo === codigo) : 0;
+    if (alvo < 0 || !rodando.length) return ok;
+    const resto = rodando.filter((_, i) => i !== alvo);
+    return { set: { ...(ok?.set ?? {}), emCurso: resto[0] ?? null, paralelas: resto.slice(1) }, historico: ok?.historico, depois: ok?.depois };
   });
   if (!r.ok) return { ok: false, erro: r.erro };
   revalidatePath("/", "layout");

@@ -13,9 +13,10 @@ const ACOES = {
   foto: (a: unknown[]) => acoes.escolherFoto(a[0] as number),
   relato: (a: unknown[]) => acoes.editarRelato(a[0] as string),
   iniciar: (a: unknown[]) => acoes.iniciarMissao(a[0] as string),
-  enfileirar: (a: unknown[]) => acoes.enfileirarMissao(a[0] as string),
+  // A fila saiu (18/12/2026): versões antigas do app que ainda pedem "enfileirar" iniciam em paralelo.
+  enfileirar: (a: unknown[]) => acoes.iniciarMissao(a[0] as string),
   tirarDaFila: (a: unknown[]) => acoes.removerDaFila(a[0] as number),
-  interromper: () => acoes.interromperMissao(),
+  interromper: (a: unknown[]) => acoes.interromperMissao(typeof a[0] === "string" ? a[0] : undefined),
   sincronizar: () => acoes.sincronizar(),
   irParaArea: (a: unknown[]) => acoes.entrarNaAla(a[0] as string),
   automacao: (a: unknown[]) => acoes.alternarAutomacao(a[0] as Parameters<typeof acoes.alternarAutomacao>[0], a[1] as boolean),
