@@ -104,12 +104,15 @@ function podeFazer(ordem: Ordem, ala: Awaited<ReturnType<typeof listarAlas>>[num
 }
 
 /** A ordem como entra em curso ou na fila: duração e XP com as habilidades do paciente. */
-const comHabilidades = (ordem: Ordem, p: Pick<PacienteJogo, "atributos">) => ({
+const comHabilidades = (ordem: Ordem, p: Pick<PacienteJogo, "atributos" | "concluidas">) => ({
   codigo: ordem.codigo,
   ala: ordem.ala,
   titulo: ordem.titulo,
   duracao: duracaoComHabilidade(ordem.duracao, p.atributos),
-  xp: xpComHabilidade(ordem.xp, ordem.duracao, p.atributos),
+  // Arquivo (CON): o bônus cresce com as conclusões desta ordem.
+  xp: xpComHabilidade(ordem.xp, ordem.duracao, p.atributos, p.concluidas[ordem.codigo] ?? 0),
+  xpBase: ordem.xp,
+  duracaoBase: ordem.duracao,
 });
 
 async function ordemPublicada(codigo: unknown) {

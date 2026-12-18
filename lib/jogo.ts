@@ -20,7 +20,7 @@ import { autorDosPapeis, CAPITULOS, capituloDoPaciente } from "./capitulos-base"
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
 import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, notasNovas } from "./aristoph";
-import { automacaoLiberada, chanceDobro, distribuirPorPlano, resumoDistribuicao, tetoOfflineMin } from "./habilidades";
+import { automacaoLiberada, chanceDobro, xpComHabilidade, tetoOfflineMin } from "./habilidades";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
 export type Contexto = { paginasPorArea: Record<string, number[]> };
@@ -51,12 +51,9 @@ export async function mutarPaciente(
     if (!bruto) return { ok: false, erro: "Paciente não encontrado." };
     const p = normalizar(bruto);
     const agora = new Date();
-    let r = calcular(p, agora, ctx);
+    const r = calcular(p, agora, ctx);
     if (r && "erro" in r) return { ok: false, erro: r.erro };
-    // Distribuição automática (CON 10): vale para qualquer gravação que deixe pontos parados
-    // (subida de nível na missão, na primeira visita a uma área, no bônus diário…).
-    const dist = distribuicaoAutomatica(p, r?.set ?? {}, agora);
-    if (dist) r = { ...r, set: { ...r?.set, ...dist.set }, historico: [...(r?.historico ?? []), dist.registro] };
+    // (A distribuição automática dos pontos, antigo marco CON 10, saiu em 18/12/2026.)
     if (r === null) return { ok: true, paciente: p };
 
     const filtro = bruto.versao === undefined ? { prontuario, versao: { $exists: false } } : { prontuario, versao: bruto.versao };
@@ -183,7 +180,10 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
 
     // Repetição: a mesma ordem recomeça nesta vaga. Nada começa depois do teto offline.
     const podeAuto = fim.getTime() <= limiteAuto;
-    vagas[i] = podeAuto && auto.repetir && automacaoLiberada("repetir", atr) ? { ...em, inicio: fim } : null;
+    // O XP do ciclo novo acompanha o Arquivo (CON): cada 100 conclusões da ordem, +1% (até o CON).
+    const vezesAgora = (p.concluidas[em.codigo] ?? 0) + (vezesPorOrdem[em.codigo] ?? 0);
+    const xp = em.xpBase !== undefined && em.duracaoBase !== undefined ? xpComHabilidade(em.xpBase, em.duracaoBase, atr, vezesAgora) : em.xp;
+    vagas[i] = podeAuto && auto.repetir && automacaoLiberada("repetir", atr) ? { ...em, xp, inicio: fim } : null;
   }
   // As que seguem em andamento, sem buracos: a primeira fica em emCurso, as outras em paralelas.
   const rodando = vagas.filter((v): v is EmCurso => !!v);
@@ -251,18 +251,6 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
   };
 }
 
-/** Se a distribuição automática estiver ligada e liberada, reparte os pontos parados pelo plano. */
-function distribuicaoAutomatica(p: PacienteJogo, set: Partial<Paciente>, agora: Date): { set: Partial<Paciente>; registro: NovoRegistro } | null {
-  const atual = { ...p, ...set } as PacienteJogo;
-  if (atual.pontos <= 0 || !atual.automacoes?.pontos || !automacaoLiberada("pontos", atual.atributos)) return null;
-  const add = distribuirPorPlano(atual.pontos, atual.atributos, atual.automacoes.plano, atual.ultimaDistribuicao ?? {});
-  const atributos = { ...atual.atributos };
-  for (const c of CHAVES) atributos[c] += add[c] ?? 0;
-  return {
-    set: { atributos, pontos: 0 },
-    registro: { em: new Date(agora.getTime() + 2), tipo: "ev", codigo: "EV-AV", texto: `Avaliação automática: ${resumoDistribuicao(add)}.` },
-  };
-}
 
 /** Lê o paciente já com as pendências aplicadas. */
 export async function sincronizarPaciente(prontuario: string): Promise<PacienteJogo | null> {

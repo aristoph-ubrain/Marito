@@ -24,8 +24,11 @@ const horas = (min: number) => {
 
 /** AGI: −1% na duração por ponto, até −40%. */
 export const reducaoDuracao = (a: Valores) => Math.min(Math.max(0, a.AGI), REDUCAO_MAX) / 100;
-/** CON: +0,5% de XP por ponto; FOR: +1% por ponto em missões de 1 h ou mais. */
-export const bonusXp = (a: Valores, duracaoBase: number) => (a.CON * 0.5 + (duracaoBase >= 3600 ? a.FOR : 0)) / 100;
+/** CON "Arquivo do hospital" (desde 18/12/2026): +1% de XP numa ordem a cada 100 vezes que ela foi concluída, até o CON (em %). */
+export const POR_CONCLUSOES = 100;
+export const bonusArquivo = (a: Valores, vezes: number) => Math.min(Math.floor(Math.max(0, vezes) / POR_CONCLUSOES), Math.max(0, a.CON)) / 100;
+/** XP: arquivo (CON) + FOR (+1% por ponto em missões de 1 h ou mais). `vezes`: quantas vezes o paciente já concluiu a ordem. */
+export const bonusXp = (a: Valores, duracaoBase: number, vezes = 0) => bonusArquivo(a, vezes) + (duracaoBase >= 3600 ? a.FOR : 0) / 100;
 /** VIT: teto offline das automações (base 8 h, +30 min a cada 5 pontos). */
 export const tetoOfflineMin = (a: Valores) => TETO_BASE_MIN + Math.floor(a.VIT / PASSO_MARCO) * MIN_POR_5_VIT;
 /** SOR: 0,5% de chance por ponto de a missão contar duas vezes. */
@@ -34,7 +37,7 @@ export const chanceDobro = (a: Valores) => Math.min(1, Math.max(0, a.SOR) * 0.00
 /** Nenhuma missão fica mais curta que isto, seja qual for a AGI. */
 export const DURACAO_MINIMA_S = 5;
 export const duracaoComHabilidade = (duracao: number, a: Valores) => Math.max(DURACAO_MINIMA_S, Math.round(duracao * (1 - reducaoDuracao(a))));
-export const xpComHabilidade = (xp: number, duracaoBase: number, a: Valores) => Math.round(xp * (1 + bonusXp(a, duracaoBase)));
+export const xpComHabilidade = (xp: number, duracaoBase: number, a: Valores, vezes = 0) => Math.round(xp * (1 + bonusXp(a, duracaoBase, vezes)));
 
 /* ---------- Automações (marcos) ---------- */
 
@@ -42,7 +45,8 @@ export type Automacao = "repetir" | "fila" | "pontos";
 export const AUTOMACOES: Record<Automacao, { chave: ChaveAtributo; marco: number; texto: string }> = {
   repetir: { chave: "AGI", marco: 10, texto: "Repetir missão: ao terminar, a mesma ordem recomeça sozinha" },
   fila: { chave: "VIT", marco: 10, texto: `Missões ao mesmo tempo: até ${VAGAS_MAX}, cada uma no seu tempo` },
-  pontos: { chave: "CON", marco: 10, texto: "Distribuição automática dos pontos de nível, por um plano" },
+  // Saiu em 18/12/2026 (fica só para dados antigos): a distribuição automática não existe mais.
+  pontos: { chave: "CON", marco: 999, texto: "Distribuição automática dos pontos (removida)" },
 };
 export const ehAutomacao = (k: unknown): k is Automacao => typeof k === "string" && k in AUTOMACOES;
 export const automacaoLiberada = (k: Automacao, a: Valores) => a[AUTOMACOES[k].chave] >= AUTOMACOES[k].marco;
@@ -112,10 +116,10 @@ export const HABILIDADES: Record<ChaveAtributo, { nome: string; regra: string; a
     marcos: [{ n: 10, texto: AUTOMACOES.fila.texto }],
   },
   CON: {
-    nome: "Prontuário em dia",
-    regra: "+0,5% de XP em todas as missões, por ponto.",
-    agora: (v) => `+${pct(v * 0.5)}`,
-    marcos: [{ n: 10, texto: AUTOMACOES.pontos.texto, auto: "pontos" }],
+    nome: "Arquivo do hospital",
+    regra: `+1% de XP numa ordem a cada ${POR_CONCLUSOES} vezes que você a concluiu, até o seu Conhecimento (em %).`,
+    agora: (v) => `até +${v}% por ordem`,
+    marcos: [{ n: 10, texto: "O livro de ocorrências mostra o arquivo das suas ordens: total e bônus de cada uma" }],
   },
   VIN: {
     nome: "Escuta",
@@ -134,7 +138,7 @@ export const HABILIDADES: Record<ChaveAtributo, { nome: string; regra: string; a
 export function resumoHabilidades(a: Valores) {
   return {
     duracao: `−${Math.round(reducaoDuracao(a) * 100)}%`,
-    xp: `+${pct(a.CON * 0.5)} (+${a.FOR}% longas)`,
+    xp: `até +${Math.max(0, a.CON)}% por ordem repetida (+${a.FOR}% longas)`,
     teto: horas(tetoOfflineMin(a)),
     dobro: pct(chanceDobro(a) * 100),
   };
