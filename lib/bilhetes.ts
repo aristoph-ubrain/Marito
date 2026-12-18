@@ -3,7 +3,7 @@
  * Regras: chegam na hora, 10 por dia por paciente, somem em 24 h (índice TTL),
  * cada lado pode rasgar o seu. A coordenação não tem acesso aos bilhetes.
  */
-import { ObjectId } from "mongodb";
+import { ObjectId, type Collection } from "mongodb";
 import { colecaoConvivio, idVinculo } from "./convivio";
 import { banco, umaVez } from "./db";
 import { colecaoPacientes } from "./pacientes";
@@ -44,8 +44,26 @@ async function colecao() {
     await col.createIndex({ em: 1 }, { expireAfterSeconds: VALIDADE_S });
     await col.createIndex({ para: 1, em: -1 });
     await col.createIndex({ de: 1, em: -1 });
+    // Um bilhete do 0112 por paciente por dia. Sem este índice, duas consultas ao mesmo tempo
+    // (o jogo e a pasta de bilhetes) faziam o upsert duas vezes e o bilhete saía duplicado.
+    await removerDuplicados0112(col);
+    await col.createIndex({ de: 1, para: 1, dia: 1 }, { unique: true, partialFilterExpression: { de: "0112" }, name: "bilhete_0112_por_dia" });
   });
   return col;
+}
+
+/** Apaga os bilhetes do 0112 repetidos no mesmo dia (fica o mais antigo), para o índice único poder ser criado. */
+async function removerDuplicados0112(col: Collection<Doc>) {
+  const grupos = await col
+    .aggregate<{ ids: ObjectId[] }>([
+      { $match: { de: "0112" } },
+      { $sort: { em: 1 } },
+      { $group: { _id: { para: "$para", dia: "$dia" }, ids: { $push: "$_id" }, n: { $sum: 1 } } },
+      { $match: { n: { $gt: 1 } } },
+    ])
+    .toArray();
+  const sobras = grupos.flatMap((g) => g.ids.slice(1));
+  if (sobras.length) await col.deleteMany({ _id: { $in: sobras } });
 }
 
 /** Início do dia em Brasília (UTC−3 fixo, sem horário de verão). */
@@ -64,18 +82,25 @@ const FALAS_0112 = [
   "o frasco está pronto. falta a sua voz",
 ];
 
-/** O 0112 deixa um bilhete por dia, depois das 03:17, para quem aceitou o convívio dele. */
+/** O 0112 deixa um bilhete por dia, depois das 03:17, para quem aceitou o convívio dele (um só na pasta). */
 async function talvez0112(col: Awaited<ReturnType<typeof colecao>>, eu: string) {
   const agora = new Date();
   if (horaBrasilia(agora) < "03:17") return;
   const p = await (await colecaoPacientes()).findOne({ prontuario: eu }, { projection: { aceitou0112: 1, final: 1 } });
   if (!p?.aceitou0112 || p.final) return;
   const dia = diaBrasilia(agora);
-  await col.updateOne(
-    { de: "0112", para: eu, dia },
-    { $setOnInsert: { de: "0112", para: eu, dia, texto: FALAS_0112[0], em: agora, rasgos: 0 } },
-    { upsert: true },
-  );
+  try {
+    await col.updateOne(
+      { de: "0112", para: eu, dia },
+      { $setOnInsert: { de: "0112", para: eu, dia, texto: FALAS_0112[0], em: agora, rasgos: 0 } },
+      { upsert: true },
+    );
+  } catch (e) {
+    // Outra consulta criou o bilhete no mesmo instante: o índice único barrou a cópia.
+    if ((e as { code?: number }).code !== 11000) throw e;
+  }
+  // Só um bilhete do 0112 na pasta: o de ontem (que ainda não venceu as 24 h) sai quando chega o de hoje.
+  await col.deleteMany({ de: "0112", para: eu, dia: { $ne: dia } });
 }
 
 export async function enviadosHoje(eu: string): Promise<number> {
