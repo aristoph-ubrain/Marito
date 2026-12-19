@@ -99,6 +99,7 @@ export function pacienteParaApp(p: PacienteJogo) {
     atributos: p.atributos,
     ultimaDistribuicao: p.ultimaDistribuicao,
     vistoEm: ms(p.vistoEm),
+    ultimaAusencia: p.ultimaAusencia ? { de: ms(p.ultimaAusencia.de), ate: ms(p.ultimaAusencia.ate) } : null,
     automacoes: p.automacoes,
     emCurso: p.emCurso ? { ...p.emCurso, inicio: ms(p.emCurso.inicio) } : null,
     paralelas: p.paralelas.map((x) => ({ ...x, inicio: ms(x.inicio) })),

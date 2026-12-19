@@ -88,6 +88,8 @@ export function ganharXp(
 
 /** Intervalo mínimo entre gravações de `vistoEm` (evita escrever a cada página aberta). */
 const VISTO_A_CADA_MS = 5 * 60 * 1000;
+/** Tempo sem acesso que conta como ausência (barra do teto offline). Com o app aberto, os intervalos ficam bem abaixo disso. */
+const AUSENCIA_MIN_MS = 15 * 60 * 1000;
 /** Trava de segurança para cadeias muito longas de missões automáticas. */
 const MAX_CONCLUSOES = 20000;
 
@@ -210,7 +212,9 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
     set.bonusDia = hoje;
   }
 
-  if (agora.getTime() - new Date(p.vistoEm).getTime() > VISTO_A_CADA_MS) set.vistoEm = agora;
+  const fora = agora.getTime() - new Date(p.vistoEm).getTime();
+  if (fora >= AUSENCIA_MIN_MS) set.ultimaAusencia = { de: new Date(p.vistoEm), ate: agora };
+  if (fora > VISTO_A_CADA_MS) set.vistoEm = agora;
 
   // História: o paciente entra num capítulo novo com o nível dele e os papéis do anterior.
   const comoFica = { ...p, ...set, ...estado } as PacienteJogo;

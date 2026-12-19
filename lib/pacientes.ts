@@ -55,6 +55,7 @@ export type Paciente = {
   fila?: NaFila[]; // fila antiga (saiu em 18/12/2026); esvaziada no próximo cálculo
   ultimaDistribuicao?: Partial<Record<ChaveAtributo, number>>; // para o plano "repetir minha última"
   vistoEm?: Date; // último acesso: as automações param no teto offline depois dele
+  ultimaAusencia?: { de: Date; ate: Date }; // a última vez que ficou fora (barra do teto offline no app)
   classeAnterior?: string; // carimbo riscado na ficha
   classeEm?: Date; // última reclassificação
   classeMotivo?: string;
@@ -71,7 +72,7 @@ export type Paciente = {
 };
 
 /** Paciente com todos os campos de jogo preenchidos. */
-type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm";
+type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm" | "ultimaAusencia";
 export type PacienteJogo = Required<Omit<Paciente, Opcionais | "emCurso">> & Pick<Paciente, Opcionais> & { emCurso: EmCurso | null };
 
 export function normalizar(p: Paciente): PacienteJogo {
