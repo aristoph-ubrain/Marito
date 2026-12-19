@@ -18,6 +18,7 @@ const NOTAS: Nota[] = [
   { id: "c3-compativel", capitulo: 3, quando: (p) => p.classe === CLASSE_COMPATIVEL, texto: "Pedi ao paciente que copiasse o relato de entrada. A letra não é a mesma. A nova é mais antiga." },
   { id: "c3-nivel6", capitulo: 3, quando: (p) => p.nivel >= 6, texto: "Descreveu a estrada de Quixeramobim na seca de 77 com detalhes que não estão em livro nenhum. Disse que \"lembrou\"." },
   { id: "c4-pagina9", capitulo: 4, quando: (p) => p.paginas.some((x) => x.n === 9), texto: "Achei na Capela papéis com letra de seminário. O vigário da Conceição sumiu em 1881. Escrevi à diocese." },
+  { id: "c4-pagina11", capitulo: 4, quando: (p) => p.paginas.some((x) => x.n === 11), texto: "No livro de batismos da Conceição: Celeste, filha de pescador de Paracuru, 1871. À margem, na letra do vigário: \"curada de febre pelo boticário do Susto, 1879\". Depois de 1889, nenhum registro dela. Nem de óbito." },
   { id: "c4-nivel8", capitulo: 4, quando: (p) => p.nivel >= 8, texto: "No arquivo de 1974 há uma pasta sem número, com a planta de um porão que não está na planta oficial. Assinada C. B." },
   { id: "c5-alazero", capitulo: 5, quando: (p) => p.alasVisitadas.includes("ALA ZERO"), texto: "Se alguém ler isto: o paciente {prontuario} não deve descer sozinho. Eu desço junto." },
 ];
@@ -27,8 +28,12 @@ export const CLASSE_COMPATIVEL = "COMPATÍVEL";
 export const CLASSE_COSME = "COSME";
 export const CLASSE_LIBERTO = "LIBERTO";
 export const CLASSES_DA_HISTORIA = [CLASSE_COMPATIVEL, CLASSE_COSME, CLASSE_LIBERTO];
-/** Capítulo em que o Programa confirma a compatibilidade. */
-export const CAPITULO_COMPATIVEL = 3;
+/** Capítulo em que o Programa confirma a compatibilidade de qualquer jeito. */
+export const CAPITULO_COMPATIVEL = 4;
+/** Vínculo que adianta a compatibilidade (em qualquer capítulo). */
+export const VINCULO_COMPATIVEL = 5;
+/** O Programa confirma a compatibilidade com Vínculo 5 ou, no máximo, no capítulo 4. */
+export const ehCompativel = (capitulo: number, vinculo: number) => vinculo >= VINCULO_COMPATIVEL || capitulo >= CAPITULO_COMPATIVEL;
 
 /** Notas novas para o paciente no estado atual (no máximo as dos capítulos liberados). */
 export function notasNovas(p: PacienteJogo, capitulo: number, agora: Date): { ids: string[]; anotacoes: { em: Date; autor: string; texto: string }[] } {
@@ -75,7 +80,7 @@ export const NOTA_FINAL = {
 export const DIAGNOSTICOS: Record<number, string> = {
   1: "Em avaliação. Orientado e cooperativo. Refere sonhos com uma casa grande no alto de uma serra.",
   2: "Episódios de memória que não pertencem ao paciente. Observação contínua.",
-  3: "Compatibilidade confirmada pelo Programa de Avaliação Contínua. Caligrafia alterada.",
+  3: "Caligrafia alterada. Compatibilidade em avaliação pelo Programa.",
   4: "Fala de 1883 como quem esteve lá. Responde a um nome que não é o seu.",
   5: "Sem diagnóstico possível. Ver anotações do Dr. Aristoph.",
 };
@@ -84,5 +89,12 @@ export const DIAGNOSTICO_FINAL = {
   liberto: "Recuperado. Voltou a ser quem era.",
 } as const;
 
-export const diagnosticoDa = (capitulo: number, final?: "cosme" | "liberto") =>
-  final ? DIAGNOSTICO_FINAL[final] : (DIAGNOSTICOS[Math.min(5, Math.max(1, capitulo))] ?? DIAGNOSTICOS[1]);
+/** Capítulo 3 de quem já foi reclassificado COMPATÍVEL (pelo Vínculo). */
+export const DIAGNOSTICO_3_COMPATIVEL = "Compatibilidade confirmada pelo Programa de Avaliação Contínua. Caligrafia alterada.";
+
+export const diagnosticoDa = (capitulo: number, final?: "cosme" | "liberto", classe?: string) => {
+  if (final) return DIAGNOSTICO_FINAL[final];
+  const c = Math.min(5, Math.max(1, capitulo));
+  if (c === 3 && classe === CLASSE_COMPATIVEL) return DIAGNOSTICO_3_COMPATIVEL;
+  return DIAGNOSTICOS[c] ?? DIAGNOSTICOS[1];
+};

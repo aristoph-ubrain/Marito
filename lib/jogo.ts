@@ -19,7 +19,7 @@ import { CAPITULO_PAGINA, CHANCE_PAGINA, proximaPagina } from "./diario-base";
 import { autorDosPapeis, CAPITULOS, capituloDoPaciente } from "./capitulos-base";
 import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
-import { CAPITULO_COMPATIVEL, CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, notasNovas } from "./aristoph";
+import { CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, ehCompativel, notasNovas } from "./aristoph";
 import { automacaoLiberada, chanceDobro, xpComHabilidade, tetoOfflineMin } from "./habilidades";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
@@ -222,14 +222,14 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
       historico.push({ em: new Date(agora.getTime() + 3 + n), tipo: "ev", codigo: `CAP-${n}`, texto: `Capítulo ${n}: ${c.titulo}. ${c.circular}` });
     }
   }
-  // O Programa confirma a compatibilidade no capítulo 3 (reclassificação automática).
-  if (capitulo >= CAPITULO_COMPATIVEL && !CLASSES_DA_HISTORIA.includes(comoFica.classe)) {
+  // O Programa confirma a compatibilidade com Vínculo 5 ou, no máximo, no capítulo 4 (reclassificação automática).
+  if (ehCompativel(capitulo, comoFica.atributos?.VIN ?? 0) && !CLASSES_DA_HISTORIA.includes(comoFica.classe)) {
     Object.assign(set, { classe: CLASSE_COMPATIVEL, classeAnterior: comoFica.classe, classeEm: agora, classeMotivo: "Compatibilidade confirmada pelo Programa de Avaliação Contínua." });
     historico.push({ em: new Date(agora.getTime() + 4), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${comoFica.classe} → ${CLASSE_COMPATIVEL}. Compatibilidade confirmada pelo Programa de Avaliação Contínua.` });
     comoFica.classe = CLASSE_COMPATIVEL;
   }
   // Diagnóstico: acompanha o capítulo do paciente (e a escolha no porão).
-  const diagnostico = diagnosticoDa(capitulo, comoFica.final);
+  const diagnostico = diagnosticoDa(capitulo, comoFica.final, comoFica.classe);
   if (comoFica.diagnostico !== diagnostico) set.diagnostico = diagnostico;
   // Anotações do Dr. Aristoph que o paciente acabou de destravar.
   const notas = notasNovas(comoFica, capitulo, agora);
