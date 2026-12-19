@@ -19,6 +19,10 @@ const ordens = [
   { codigo: "OP-01", titulo: "Recolher o que a maré trouxe", ala: "PRAIA", descricao: "Anotar de cada um o nome, a idade e o que falta.", nivel: 20, xp: 480, duracao: s("01:00") },
   { codigo: "OP-02", titulo: "Trocar a areia dos leitos", ala: "ENFERMARIA DAS DUNAS", descricao: "Os leitos ficam virados para o mar. Não virar.", nivel: 20, xp: 1440, duracao: s("03:00") },
   { codigo: "OP-03", titulo: "Devolver ao mar o que não é de ninguém", ala: "PRAIA", descricao: "Um chinelo, uma rede, um nome sem dono.", nivel: 20, xp: 2400, duracao: s("05:00") },
+  // Capítulo 7 (XP por segundo: 10).
+  { codigo: "OP-04", titulo: "Contar os barcos que voltaram", ala: "CAIS", descricao: "Conferir duas vezes, sem olhar no rosto.", nivel: 25, xp: 900, duracao: s("01:30") },
+  { codigo: "OP-05", titulo: "Acender as velas de quem não voltou", ala: "CAPELA DOS NAVEGANTES", descricao: "Um dos ex-votos tem o seu nome.", nivel: 25, xp: 2400, duracao: s("04:00") },
+  { codigo: "OP-06", titulo: "Medir a febre de quem saiu da água", ala: "ENFERMARIA DAS DUNAS", descricao: "Anotar a temperatura. Nunca passa de 34 graus.", nivel: 25, xp: 1200, duracao: s("02:00") },
 ].map((o) => ({ ...o, situacao: "pub", vezes: 0, autor: "Dr. Aristoph" }));
 
 const cliente = new MongoClient(process.env.MONGODB_URI);

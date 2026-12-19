@@ -16,7 +16,7 @@ export const MOTIVO_PARACURU = "Nova realidade.";
 /** Capítulo em que o paciente chega a Paracuru. */
 export const CAPITULO_CHEGADA = 6;
 /** Último capítulo de Paracuru já liberado nesta versão do jogo (os outros vêm nas próximas). */
-export const CAPITULO_MAR_MAX = 6;
+export const CAPITULO_MAR_MAX = 7;
 /** Área onde o paciente sai do porão. */
 export const AREA_CHEGADA = "PRAIA";
 
@@ -151,3 +151,31 @@ export const DIAGNOSTICOS_MAR: Record<number, string> = {
   10: "Unificação em andamento. Manter apenas um registro.",
 };
 export const diagnosticoMar = (capitulo: number) => DIAGNOSTICOS_MAR[Math.min(10, Math.max(6, capitulo))];
+
+/* ---------- Bilhetes do 0112 em nome do jogador (capítulo 7) ---------- */
+
+/**
+ * A partir do capítulo 7, o 0112 de Paracuru escreve aos amigos de quem foi transferido,
+ * assinando com o nome dele. Avisa sobre o jogador, como se o impostor fosse o outro.
+ * Regras: textos fixos (iguais para todos), em ordem, sem repetir; no máximo um por dia por amigo;
+ * sem resposta; nada de ameaça, dados ou vida real. Quem ainda está na serra só recebe pistas vagas.
+ */
+export const CAPITULO_BILHETES_FORJADOS = 7;
+export const FALAS_FORJADAS_SERRA = [
+  "Se chegar bilhete meu com areia dentro, não fui eu que dobrei.",
+  "O que anda assinando por mim tem cheiro de sal. Eu nunca fui à praia.",
+  "Eu dobro meus bilhetes em três. Se vier dobrado em quatro, é dele.",
+  "Ele aprendeu a minha letra pelas costas. Repare no R.",
+  "Se eu disser que o mar é bonito, não sou eu.",
+  "Estou mais longe do que pareço. O que ficou no meu leito escreve melhor do que eu.",
+];
+export const FALAS_FORJADAS_MAR: { capitulo: number; texto: string }[] = [
+  { capitulo: 7, texto: "O de Paracuru não sou eu. Ele chegou com a maré, e eu, antes dela." },
+  { capitulo: 7, texto: "Se ele perguntar pelo seu leito, diga que está ocupado." },
+  { capitulo: 7, texto: "Ele está aprendendo a minha letra. Esta aqui já é quase a dele." },
+  { capitulo: 8, texto: "No Dia de Finados ele acendeu uma vela com o meu nome. Eu ainda estou aqui." },
+  { capitulo: 8, texto: "Não aceite nada que ele mandar acender." },
+  { capitulo: 9, texto: "Quando a maré secar, ele vai dizer que precisa ficar. Deixe ele ficar." },
+  { capitulo: 9, texto: "Eu sei que este bilhete parece meu. Esse é o problema." },
+  { capitulo: 10, texto: "Se você está lendo isto, ele já assina melhor do que eu." },
+];

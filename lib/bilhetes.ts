@@ -8,6 +8,7 @@ import { colecaoConvivio, idVinculo } from "./convivio";
 import { banco, umaVez } from "./db";
 import { colecaoPacientes } from "./pacientes";
 import { diaBrasilia, horaBrasilia } from "./regras";
+import { CAPITULO_BILHETES_FORJADOS, FALAS_FORJADAS_MAR, FALAS_FORJADAS_SERRA } from "./paracuru-base";
 
 export const LIMITE_BILHETE = 200;
 export const BILHETES_POR_DIA = 10;
@@ -25,6 +26,8 @@ type Doc = {
   /** Só no bilhete do 0112: o dia dele e quantas vezes foi rasgado. */
   dia?: string;
   rasgos?: number;
+  /** Ato 2: escrito pelo 0112 de Paracuru em nome de quem mandou (não conta no limite do dia). */
+  forjado?: boolean;
 };
 
 export type BilheteVisto = {
@@ -36,6 +39,7 @@ export type BilheteVisto = {
   hoje: boolean;
   lido: boolean;
   fantasma: boolean;
+  forjado: boolean;
 };
 
 async function colecao() {
@@ -104,12 +108,13 @@ async function talvez0112(col: Awaited<ReturnType<typeof colecao>>, eu: string) 
 }
 
 export async function enviadosHoje(eu: string): Promise<number> {
-  return (await colecao()).countDocuments({ de: eu, em: { $gte: inicioDoDia(new Date()) } });
+  return (await colecao()).countDocuments({ de: eu, forjado: { $ne: true }, em: { $gte: inicioDoDia(new Date()) } });
 }
 
 export async function naoLidos(eu: string): Promise<number> {
   const col = await colecao();
   await talvez0112(col, eu);
+  await talvezForjados(col, eu);
   return col.countDocuments({ para: eu, lidoEm: { $exists: false }, rasgadoPara: { $ne: true } });
 }
 
@@ -117,6 +122,7 @@ export async function naoLidos(eu: string): Promise<number> {
 export async function listarBilhetes(eu: string) {
   const col = await colecao();
   await talvez0112(col, eu);
+  await talvezForjados(col, eu);
   const agora = new Date();
   const [rec, env] = await Promise.all([
     col.find({ para: eu, rasgadoPara: { $ne: true } }).sort({ em: -1 }).limit(50).toArray(),
@@ -137,6 +143,7 @@ export async function listarBilhetes(eu: string) {
     hoje: diaBrasilia(b.em) === hoje,
     lido: !!b.lidoEm,
     fantasma: outro === "0112",
+    forjado: !!b.forjado,
   });
   return {
     recebidos: rec.map((b) => vista(b, b.de)),
@@ -172,4 +179,63 @@ export async function rasgarBilhete(eu: string, id: string): Promise<string | nu
   }
   await col.updateOne({ _id }, { $set: b.de === eu ? { rasgadoDe: true } : { rasgadoPara: true } });
   return null;
+}
+
+/* ---------- Ato 2: bilhetes do 0112 em nome do jogador ---------- */
+
+type Sequencia = { _id: string; n: number; dia: string };
+/** Última conferência por paciente (nesta instância do servidor): evita consultar a cada abertura do jogo. */
+const conferidoEm = new Map<string, number>();
+const CONFERIR_A_CADA_MS = 10 * 60 * 1000;
+
+/**
+ * Capítulo 7 de Paracuru: o 0112 escreve aos amigos de quem foi transferido, assinando por ele.
+ * Roda para os dois lados (quem escreve e quem recebe), no máximo a cada 10 min por paciente.
+ * Um por dia por amigo; textos em ordem, sem repetir (a sequência fica em `bilhetes_forjados`).
+ */
+async function talvezForjados(col: Collection<Doc>, eu: string) {
+  const agora = new Date();
+  if (agora.getTime() - (conferidoEm.get(eu) ?? 0) < CONFERIR_A_CADA_MS) return;
+  conferidoEm.set(eu, agora.getTime());
+  const vinculos = await (await colecaoConvivio())
+    .find({ estado: "aceito", $or: [{ de: eu }, { para: eu }] }, { projection: { de: 1, para: 1 } })
+    .toArray();
+  const amigos = vinculos.map((v) => (v.de === eu ? v.para : v.de)).filter((x) => x !== "0112");
+  if (!amigos.length) return;
+  const pacs = await (await colecaoPacientes())
+    .find({ prontuario: { $in: [eu, ...amigos] } }, { projection: { _id: 0, prontuario: 1, transferidoEm: 1, capituloMar: 1 } })
+    .toArray();
+  const por = new Map(pacs.map((p) => [p.prontuario, p]));
+  const escreve = (id: string) => {
+    const p = por.get(id);
+    return !!p?.transferidoEm && (p.capituloMar ?? 0) >= CAPITULO_BILHETES_FORJADOS;
+  };
+  const pares: [string, string][] = [];
+  if (escreve(eu)) for (const f of amigos) if (por.has(f)) pares.push([eu, f]);
+  for (const x of amigos) if (escreve(x)) pares.push([x, eu]);
+  if (!pares.length) return;
+
+  const dia = diaBrasilia(agora);
+  const seq = (await banco()).collection<Sequencia>("bilhetes_forjados");
+  for (const [de, para] of pares) {
+    const capAutor = por.get(de)?.capituloMar ?? 0;
+    const leitorNoMar = !!por.get(para)?.transferidoEm;
+    // Quem ainda está na serra só recebe pistas vagas de praia; quem está em Paracuru, a lista do capítulo.
+    const lista = leitorNoMar ? FALAS_FORJADAS_MAR.filter((f) => f.capitulo <= capAutor).map((f) => f.texto) : FALAS_FORJADAS_SERRA;
+    const _id = `${de}>${para}>${leitorNoMar ? "mar" : "serra"}`;
+    const atual = await seq.findOne({ _id });
+    const n = atual?.n ?? 0;
+    if (atual?.dia === dia || n >= lista.length) continue;
+    try {
+      // Reserva o texto n: se outra requisição chegou antes, n já mudou e esta desiste.
+      const r = atual
+        ? await seq.updateOne({ _id, n }, { $set: { n: n + 1, dia } })
+        : await seq.insertOne({ _id, n: 1, dia }).then(() => ({ modifiedCount: 1 }));
+      if (!r.modifiedCount) continue;
+    } catch (e) {
+      if ((e as { code?: number }).code === 11000) continue;
+      throw e;
+    }
+    await col.insertOne({ de, para, texto: lista[n], em: agora, forjado: true });
+  }
 }
