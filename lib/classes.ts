@@ -26,6 +26,7 @@ const DA_HISTORIA: Classe[] = [
   { id: "compativel", nome: "COMPATÍVEL", descricao: "Compatibilidade confirmada pelo Programa de Avaliação Contínua.", cor: "#8a3b2e", figurinha: 6, ordem: 10 },
   { id: "cosme", nome: "COSME", descricao: "Paciente reconhecido.", cor: "#2b2620", figurinha: 6, ordem: 11 },
   { id: "liberto", nome: "LIBERTO", descricao: "Paciente voltou a ser quem era.", cor: "#2f5d46", figurinha: 1, ordem: 12 },
+  { id: "paracuru", nome: "PARACURU, IMORTAL", descricao: "Nova realidade.", cor: "#2c4a8a", figurinha: 1, ordem: 13 },
 ];
 
 export async function colecaoClasses() {
@@ -35,7 +36,7 @@ export async function colecaoClasses() {
     // Só cria o catálogo na primeira vez; depois, quem manda é o Mestre.
     if ((await col.countDocuments()) === 0) await col.insertMany(INICIAIS.map((c) => ({ ...c })));
   });
-  await umaVez("classes:historia", async () => {
+  await umaVez("classes:historia-2", async () => {
     await col.bulkWrite(
       DA_HISTORIA.map((c) => ({ updateOne: { filter: { id: c.id }, update: { $setOnInsert: { ...c } }, upsert: true } })),
       { ordered: false },

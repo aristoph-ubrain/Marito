@@ -9,8 +9,11 @@ export const BONUS_PRIMEIRA_VISITA_ALA = 200;
 export const FUSO_HORARIO = "America/Sao_Paulo";
 
 /** XP necessária para passar do nível `nivel` para o seguinte. */
+/** A partir do nível 20 cada nível custa o mesmo que o 20 (cerca de 2,2 milhões de XP). */
+export const NIVEL_CURVA_FIXA = 20;
+
 export function xpParaProximoNivel(nivel: number): number {
-  return Math.round(1000 * Math.pow(1.5, Math.max(0, nivel - 1)));
+  return Math.round(1000 * Math.pow(1.5, Math.max(0, Math.min(nivel, NIVEL_CURVA_FIXA) - 1)));
 }
 
 /**

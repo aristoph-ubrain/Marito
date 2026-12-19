@@ -30,6 +30,22 @@ import {
 } from "@/lib/habilidades";
 import type { Ordem } from "@/lib/ordens";
 import type { PacienteJogo } from "@/lib/pacientes";
+import {
+  AREA_CHEGADA,
+  CAPITULO_CHEGADA,
+  CAPITULOS_MAR,
+  celesteGarantida,
+  CLASSE_PARACURU,
+  diagnosticoMar,
+  ehSalMar,
+  MOTIVO_PARACURU,
+  motivoSemTransferencia,
+  SAIS_MAR,
+  SAL_CELESTE,
+  sortearSalMar,
+  unidadeDaArea,
+  type RaridadeMar,
+} from "@/lib/paracuru-base";
 import { ehEntidade, ENTIDADES_ORIGINAIS, listarEntidades, sortearEntidade, type Raridade } from "@/lib/entidades";
 import { AUTOR_MEDICO, CLASSE_COSME, CLASSE_LIBERTO, DIAGNOSTICO_FINAL, NOTA_FINAL, padreGarantido, podeEscolher, REDUZIDO_PADRE } from "@/lib/aristoph";
 
@@ -141,6 +157,7 @@ export async function iniciarMissao(codigo: string): Promise<Resposta> {
     if (rodando.some((x) => x.codigo === ordem.codigo)) return { erro: "Esta ordem já está em andamento." };
     const vagas = vagasDe(atual.atributos);
     if (rodando.length >= vagas) return { erro: vagas > 1 ? `Já há ${vagas} atividades em andamento.` : "Já existe uma atividade em andamento." };
+    if (unidadeDaArea(ordem.ala) !== atual.unidade) return { erro: "Esta ordem é da outra unidade. Troque a unidade em ÁREAS." };
     const erro = podeFazer(ordem, ala, atual);
     if (erro) return { erro };
     const lista = [...rodando, { ...comHabilidades(ordem, atual), inicio: agora }];
@@ -310,6 +327,7 @@ export async function entrarNaAla(id: string): Promise<Resposta> {
   const p = await buscarPaciente(prontuario);
   if (!ala || !p) return { ok: false, erro: "Ala não encontrada." };
   if (!alaAcessivel(ala, p)) return { ok: false, erro: ala.secreta ? "Este setor não existe. Solicitação registrada." : "Acesso não autorizado." };
+  if (unidadeDaArea(ala.nome) !== p.unidade) return { ok: false, erro: "Esta área é da outra unidade. Troque a chave no topo da planta." };
   const ganho = await visitar(prontuario, ala.nome);
   revalidatePath("/", "layout");
   const onde = ala.secreta ? "um setor que não consta na planta" : ala.nome;
@@ -534,9 +552,9 @@ export async function invocarEntidade(): Promise<ResultadoInvocacao> {
 export async function escolherAcompanhante(id: string | null): Promise<Resposta> {
   const prontuario = await prontuarioDaSessao();
   if (!prontuario) return SEM_SESSAO;
-  if (id !== null && !ehEntidade(id)) return { ok: false, erro: "Entidade inválida." };
+  if (id !== null && !ehEntidade(id) && !ehSalMar(id)) return { ok: false, erro: "Entidade inválida." };
   const r = await mutarPaciente(prontuario, (p) => {
-    if (id && !p.entidades[id]) return { erro: "Você ainda não invocou esta entidade." };
+    if (id && !p.entidades[id] && !p.saisMar[id]) return { erro: "Você ainda não invocou esta entidade." };
     if ((p.acompanhante ?? null) === id) return null;
     return { set: { acompanhante: id } };
   });
@@ -626,4 +644,109 @@ export async function escolherFinal(escolha: "aceitar" | "resistir"): Promise<Re
   if (!r.ok) return { ok: false, erro: r.erro };
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/* ---------- Ato 2: Unidade Paracuru ---------- */
+
+/** Aceita a ordem de transferência: desce pelo porão e sai na praia de Paracuru (capítulo 6). */
+export async function transferir(): Promise<Resposta> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return SEM_SESSAO;
+  const r = await mutarPaciente(prontuario, (p, agora, ctx) => {
+    const pend = calcularPendencias(p, agora, ctx);
+    const ok = pend && !("erro" in pend) ? pend : null;
+    const atual = ok ? { ...p, ...ok.set } : p;
+    const motivo = motivoSemTransferencia(atual);
+    if (motivo) return { erro: motivo };
+    const c = CAPITULOS_MAR.find((x) => x.n === CAPITULO_CHEGADA)!;
+    const rodando = [atual.emCurso, ...atual.paralelas].filter((x) => !!x);
+    const ms = agora.getTime();
+    return {
+      set: {
+        ...(ok?.set ?? {}),
+        transferidoEm: agora,
+        unidade: "paracuru" as const,
+        capituloMar: CAPITULO_CHEGADA,
+        local: AREA_CHEGADA,
+        alasVisitadas: atual.alasVisitadas.includes(AREA_CHEGADA) ? atual.alasVisitadas : [...atual.alasVisitadas, AREA_CHEGADA],
+        classe: CLASSE_PARACURU,
+        classeAnterior: atual.classe,
+        classeEm: agora,
+        classeMotivo: MOTIVO_PARACURU,
+        diagnostico: diagnosticoMar(CAPITULO_CHEGADA),
+        emCurso: null,
+        paralelas: [],
+      },
+      historico: [
+        ...(ok?.historico ?? []),
+        ...(rodando.length ? [{ em: agora, tipo: "ev" as const, codigo: "EV-INT", texto: "Atividades da serra interrompidas pela transferência." }] : []),
+        { em: new Date(ms + 1), tipo: "ev" as const, codigo: "TR-PA", texto: "Remoção para a Unidade Paracuru. Trajeto: pelo porão." },
+        { em: new Date(ms + 2), tipo: "ev" as const, codigo: "EV-CL", texto: `Reclassificação: ${atual.classe} → ${CLASSE_PARACURU}. ${MOTIVO_PARACURU}` },
+        { em: new Date(ms + 3), tipo: "ev" as const, codigo: `CAP-${c.n}`, texto: `Capítulo ${c.n}: ${c.titulo}. ${c.circular}` },
+      ],
+      depois: ok?.depois,
+    };
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath("/", "layout");
+  return { ok: true, msg: "Você saiu na areia." };
+}
+
+/** A chave do topo de ÁREAS: troca de unidade. As ordens em andamento da unidade anterior param. */
+export async function trocarUnidade(unidade: unknown): Promise<Resposta> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return SEM_SESSAO;
+  if (unidade !== "serra" && unidade !== "paracuru") return { ok: false, erro: "Unidade inválida." };
+  const r = await mutarPaciente(prontuario, (p, agora, ctx) => {
+    const pend = calcularPendencias(p, agora, ctx);
+    const ok = pend && !("erro" in pend) ? pend : null;
+    const atual = ok ? { ...p, ...ok.set } : p;
+    if (atual.unidade === unidade) return ok;
+    if (unidade === "paracuru" && !atual.transferidoEm) return { erro: "A transferência ainda não foi feita." };
+    const rodando = [atual.emCurso, ...atual.paralelas].filter((x) => !!x);
+    return {
+      set: { ...(ok?.set ?? {}), unidade, local: unidade === "paracuru" ? AREA_CHEGADA : atual.ala, emCurso: null, paralelas: [] },
+      historico: [
+        ...(ok?.historico ?? []),
+        ...(rodando.length ? [{ em: agora, tipo: "ev" as const, codigo: "EV-INT", texto: `Atividades interrompidas na troca de unidade (${rodando.length}).` }] : []),
+      ],
+      depois: ok?.depois,
+    };
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath("/", "layout");
+  return { ok: true, msg: unidade === "paracuru" ? "Você desceu pelo porão e saiu na praia." : "Você subiu pelo porão e voltou à serra." };
+}
+
+/** O paciente abriu a página nova da Irmã Celeste: some o aviso. */
+export async function lerPaginaNovaMar(): Promise<Resposta> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return SEM_SESSAO;
+  await (await colecaoPacientes()).updateOne({ prontuario, paginaNovaMar: { $ne: null } }, { $set: { paginaNovaMar: null } });
+  return { ok: true };
+}
+
+export type ResultadoSalMar =
+  | { ok: true; id: string; eco: boolean; nome: string; raridade: RaridadeMar; descricao: string; fala: string }
+  | { ok: false; erro: string };
+
+/** Queima o frasco do mar mais antigo: o sal sai da área de onde ele veio (a Celeste, garantida depois dos 12 papéis). */
+export async function queimarFrascoMar(): Promise<ResultadoSalMar> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return { ok: false, erro: "Sessão expirada. Entre novamente." };
+  let sal = SAIS_MAR[0];
+  let eco = false;
+  const r = await mutarPaciente(prontuario, (p, agora) => {
+    if (!p.frascosMar.length) return { erro: "Nenhum frasco do mar guardado." };
+    sal = celesteGarantida(p) ? SAIS_MAR.find((s) => s.id === SAL_CELESTE)! : sortearSalMar(p.frascosMar[0], Math.random());
+    const vezes = (p.saisMar[sal.id] ?? 0) + 1;
+    eco = vezes > 1;
+    return {
+      set: { frascosMar: p.frascosMar.slice(1), saisMar: { ...p.saisMar, [sal.id]: vezes }, ...(p.acompanhante ? {} : { acompanhante: sal.id }) },
+      historico: [{ em: agora, tipo: "ev" as const, codigo: "EV-SAL", texto: eco ? `Frasco do mar repetido: ${sal.nome} (×${vezes}).` : `Frasco do mar queimado: ${sal.nome} voltou por instantes.` }],
+    };
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath("/", "layout");
+  return { ok: true, id: sal.id, eco, nome: sal.nome, raridade: sal.raridade, descricao: sal.descricao, fala: sal.fala };
 }

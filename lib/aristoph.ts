@@ -4,6 +4,7 @@
  * Ficam junto das anotações da equipe (ficha e histórico); `notas` guarda as que já saíram.
  */
 import type { PacienteJogo } from "./pacientes";
+import { CLASSE_PARACURU } from "./paracuru-base";
 
 export const AUTOR_MEDICO = "Dr. Aristoph";
 
@@ -20,6 +21,8 @@ const NOTAS: Nota[] = [
   { id: "c4-pagina9", capitulo: 4, quando: (p) => p.paginas.some((x) => x.n === 9), texto: "Achei na Capela papéis com letra de seminário. O vigário da Conceição sumiu em 1881. Escrevi à diocese." },
   { id: "c4-pagina11", capitulo: 4, quando: (p) => p.paginas.some((x) => x.n === 11), texto: "No livro de batismos da Conceição: Celeste, filha de pescador de Paracuru, 1871. À margem, na letra do vigário: \"curada de febre pelo boticário do Susto, 1879\". Depois de 1889, nenhum registro dela. Nem de óbito." },
   { id: "c4-nivel8", capitulo: 4, quando: (p) => p.nivel >= 8, texto: "No arquivo de 1974 há uma pasta sem número, com a planta de um porão que não está na planta oficial. Assinada C. B." },
+  { id: "c6-chegada", capitulo: 6, quando: (p) => !!p.transferidoEm, texto: "Paciente transferido sem ficha de saída. Sinais vitais normais. Examinei-o em 1998 com os mesmos sinais. Ele não tinha nascido." },
+  { id: "c7-termometro", capitulo: 7, quando: (p) => !!p.transferidoEm && p.capituloMar >= 7, texto: "Pedi um termômetro novo. A enfermeira disse que o meu é de 1998, como eu." },
   { id: "c5-alazero", capitulo: 5, quando: (p) => p.alasVisitadas.includes("ALA ZERO"), texto: "Se alguém ler isto: o paciente {prontuario} não deve descer sozinho. Eu desço junto." },
 ];
 
@@ -27,7 +30,7 @@ const NOTAS: Nota[] = [
 export const CLASSE_COMPATIVEL = "COMPATÍVEL";
 export const CLASSE_COSME = "COSME";
 export const CLASSE_LIBERTO = "LIBERTO";
-export const CLASSES_DA_HISTORIA = [CLASSE_COMPATIVEL, CLASSE_COSME, CLASSE_LIBERTO];
+export const CLASSES_DA_HISTORIA = [CLASSE_COMPATIVEL, CLASSE_COSME, CLASSE_LIBERTO, CLASSE_PARACURU];
 /** Capítulo em que o Programa confirma a compatibilidade de qualquer jeito. */
 export const CAPITULO_COMPATIVEL = 4;
 /** Vínculo que adianta a compatibilidade (em qualquer capítulo). */

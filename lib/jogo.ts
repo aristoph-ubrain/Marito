@@ -21,6 +21,17 @@ import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
 import { CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, ehCompativel, notasNovas } from "./aristoph";
 import { automacaoLiberada, chanceDobro, xpComHabilidade, tetoOfflineMin } from "./habilidades";
+import {
+  areaDaFrascos,
+  CAPITULO_CHEGADA,
+  CAPITULOS_MAR,
+  capituloMarDoPaciente,
+  CHANCE_FRASCO_MAR,
+  diagnosticoMar,
+  ehAreaMar,
+  PAGINAS_MAR,
+  proximaPaginaMar,
+} from "./paracuru-base";
 
 /** Dados de fora do paciente que as regras precisam (lidos uma vez por gravação). */
 export type Contexto = { paginasPorArea: Record<string, number[]> };
@@ -122,6 +133,12 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
   let luasNovas = 0;
   let luaReg: NovoRegistro | null = null;
   let luaDia = "";
+  // Paracuru: papéis da Irmã Celeste e frascos do mar, só nas ordens de lá.
+  let paginasMar = p.paginasMar;
+  let paginaNovaMar = p.paginaNovaMar ?? null;
+  let frascosMar = p.frascosMar;
+  let frascoMarReg: NovoRegistro | null = null;
+  let frascoMarDia = "";
   let n = 0;
   while (n < MAX_CONCLUSOES) {
     // A vaga cuja missão terminou primeiro (e já terminou).
@@ -159,9 +176,10 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
     }
     historico.push(...g.registros);
 
+    const noMar = ehAreaMar(em.ala);
     // Papéis, em ordem: só a próxima página que falta, do capítulo já liberado, numa ordem da área dela (1% de chance).
     const proxima = proximaPagina(paginas.map((x) => x.n));
-    if (proxima && (CAPITULO_PAGINA[proxima] ?? 1) <= capituloDoPaciente({ nivel: estado.nivel, paginas }) && em.ala && (ctx.paginasPorArea[em.ala] ?? []).includes(proxima) && Math.random() < CHANCE_PAGINA) {
+    if (!noMar && proxima && (CAPITULO_PAGINA[proxima] ?? 1) <= capituloDoPaciente({ nivel: estado.nivel, paginas }) && em.ala && (ctx.paginasPorArea[em.ala] ?? []).includes(proxima) && Math.random() < CHANCE_PAGINA) {
       const n = proxima;
       paginas = [...paginas, { n, em: fim, area: em.ala!, os: em.codigo }];
       paginaNova = n;
@@ -169,7 +187,7 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
     }
 
     // Frasco de sais (campo "luas"): 1% por ordem concluída, em qualquer área. Agrupado por dia no histórico.
-    if (Math.random() < CHANCE_LUA) {
+    if (!noMar && Math.random() < CHANCE_LUA) {
       luas += 1;
       luasNovas += 1;
       const dia = diaBrasilia(fim);
@@ -177,6 +195,26 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
       else {
         luaDia = dia;
         historico.push((luaReg = { em: new Date(fim.getTime() + 3), tipo: "ac", codigo: "LN", texto: "Um frasco de pó azulado entre os papéis de uma ordem.", vezes: 1 }));
+      }
+    }
+
+    // Paracuru: a próxima página da Celeste (na área dela) e frascos do mar (nas áreas que têm sais).
+    if (noMar) {
+      const pg = PAGINAS_MAR.find((x) => x.n === proximaPaginaMar(paginasMar.map((y) => y.n)));
+      const capMarAgora = capituloMarDoPaciente({ nivel: estado.nivel, transferidoEm: p.transferidoEm, paginasMar });
+      if (pg && pg.capitulo <= capMarAgora && pg.area === em.ala && Math.random() < CHANCE_PAGINA) {
+        paginasMar = [...paginasMar, { n: pg.n, em: fim, area: pg.area, os: em.codigo }];
+        paginaNovaMar = pg.n;
+        historico.push({ em: new Date(fim.getTime() + 2), tipo: "ac", codigo: `DM-${dois(pg.n)}`, texto: `Página ${dois(pg.n)} do diário da Irmã Celeste encontrada (${pg.area}).` });
+      }
+      if (areaDaFrascos(em.ala) && Math.random() < CHANCE_FRASCO_MAR) {
+        frascosMar = [...frascosMar, em.ala!];
+        const dia = diaBrasilia(fim);
+        if (frascoMarReg && frascoMarDia === dia) Object.assign(frascoMarReg, { em: fim, vezes: (frascoMarReg.vezes ?? 1) + 1 });
+        else {
+          frascoMarDia = dia;
+          historico.push((frascoMarReg = { em: new Date(fim.getTime() + 3), tipo: "ac", codigo: "FM", texto: "A maré deixou um frasco de sal entre os papéis de uma ordem.", vezes: 1 }));
+        }
       }
     }
 
@@ -193,6 +231,8 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
   if (p.fila.length) set.fila = [];
   if (n > 0) {
     if (paginas !== p.paginas) Object.assign(set, { paginas, paginaNova });
+    if (paginasMar !== p.paginasMar) Object.assign(set, { paginasMar, paginaNovaMar });
+    if (frascosMar !== p.frascosMar) set.frascosMar = frascosMar;
     if (luasNovas)
       Object.assign(set, { luas, luasRecebidas: [...p.luasRecebidas, { em: agora, origem: "missao" as const, qtd: luasNovas }].slice(-20) });
     Object.assign(set, {
@@ -232,11 +272,21 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
     historico.push({ em: new Date(agora.getTime() + 4), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${comoFica.classe} → ${CLASSE_COMPATIVEL}. Compatibilidade confirmada pelo Programa de Avaliação Contínua.` });
     comoFica.classe = CLASSE_COMPATIVEL;
   }
-  // Diagnóstico: acompanha o capítulo do paciente (e a escolha no porão).
-  const diagnostico = diagnosticoDa(capitulo, comoFica.final, comoFica.classe);
+  // Paracuru: capítulos de lá (o 6 entra na transferência; os seguintes, pelo nível e papéis da Celeste).
+  const capMar = capituloMarDoPaciente(comoFica);
+  if (capMar > Math.max(p.capituloMar, CAPITULO_CHEGADA)) {
+    set.capituloMar = capMar;
+    for (let n = Math.max(p.capituloMar, CAPITULO_CHEGADA) + 1; n <= capMar; n++) {
+      const c = CAPITULOS_MAR.find((x) => x.n === n)!;
+      historico.push({ em: new Date(agora.getTime() + 3 + n), tipo: "ev", codigo: `CAP-${n}`, texto: `Capítulo ${n}: ${c.titulo}. ${c.circular}` });
+    }
+  }
+  comoFica.capituloMar = Math.max(comoFica.capituloMar, capMar);
+  // Diagnóstico: acompanha o capítulo do paciente (e a escolha no porão); em Paracuru, o capítulo de lá.
+  const diagnostico = comoFica.transferidoEm ? diagnosticoMar(capMar) : diagnosticoDa(capitulo, comoFica.final, comoFica.classe);
   if (comoFica.diagnostico !== diagnostico) set.diagnostico = diagnostico;
   // Anotações do Dr. Aristoph que o paciente acabou de destravar.
-  const notas = notasNovas(comoFica, capitulo, agora);
+  const notas = notasNovas(comoFica, Math.max(capitulo, capMar), agora);
   if (notas.ids.length) Object.assign(set, { notas: [...p.notas, ...notas.ids], anotacoes: [...p.anotacoes, ...notas.anotacoes] });
 
   if (!Object.keys(set).length) return null;

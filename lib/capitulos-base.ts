@@ -4,6 +4,7 @@
  * (cada área continua pedindo o seu nível) e as páginas dele. Sem banco: pode ir para o navegador e para o app.
  */
 import { CAPITULO_PAGINA } from "./diario-base";
+import { capituloDaAreaMar } from "./paracuru-base";
 export type Capitulo = { n: number; titulo: string; anos: string; nivel: number; areas: string[]; circular: string };
 
 export const CAPITULOS: Capitulo[] = [
@@ -17,7 +18,7 @@ export const CAPITULOS: Capitulo[] = [
 export const TOTAL_CAPITULOS = CAPITULOS.length;
 
 /** Capítulo em que a área abre (área desconhecida: capítulo 1). */
-export const capituloDaArea = (nome: string) => CAPITULOS.find((c) => c.areas.includes(nome))?.n ?? 1;
+export const capituloDaArea = (nome: string) => CAPITULOS.find((c) => c.areas.includes(nome))?.n ?? (capituloDaAreaMar(nome) || 1);
 
 /** Papéis de um capítulo (números das páginas, sem a última entrada). */
 export const papeisDoCapitulo = (n: number) =>

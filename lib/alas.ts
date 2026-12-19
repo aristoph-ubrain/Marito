@@ -2,6 +2,7 @@ import { MongoBulkWriteError } from "mongodb";
 import { emCache } from "./cache";
 import { banco, umaVez } from "./db";
 import { capituloDaArea, capituloDoPaciente } from "./capitulos-base";
+import { capituloMarDoPaciente, type Unidade } from "./paracuru-base";
 
 /**
  * Áreas do hospital (no código e no banco continuam se chamando "alas").
@@ -16,6 +17,8 @@ export type Ala = {
   ordem: number;
   secreta?: boolean;
   ocorrencias: string[];
+  /** Unidade da área (sem o campo: a serra). */
+  unidade?: Unidade;
   /** Preenchido ao listar: capítulo da história em que a área abre. */
   capitulo?: number;
 };
@@ -31,12 +34,22 @@ const PADRAO: Ala[] = [
   { id: "C", nome: "ALA C", sub: "Fechada desde 1974", nivel: 4, situacao: "liberada", ordem: 8, ocorrencias: ["Cheiro de palha e de caixote novo no 2º andar.", "Acesso liberado pelo sistema. Nenhum funcionário assinou."] },
   { id: "P", nome: "CAPELA", sub: "Desativada · Uso proibido", nivel: 6, situacao: "liberada", ordem: 9, ocorrencias: ["Velas encontradas acesas na segunda-feira."] },
   { id: "X", nome: "ALA ZERO", sub: "Sem registro na planta oficial", nivel: 8, situacao: "liberada", ordem: 10, secreta: true, ocorrencias: ["Registro inexistente."] },
+  // Unidade Paracuru (Ato 2): só aparecem para quem foi transferido.
+  { id: "PR", nome: "PRAIA", sub: "Areia · Linha da maré", nivel: 20, situacao: "liberada", ordem: 11, unidade: "paracuru", ocorrencias: ["Toda manhã a maré deixa alguém na areia. A recepção já tem a ficha pronta."] },
+  { id: "EN", nome: "ENFERMARIA DAS DUNAS", sub: "Leitos virados para o mar", nivel: 20, situacao: "liberada", ordem: 12, unidade: "paracuru", ocorrencias: ["Os leitos ficam virados para o mar. Ninguém pede para virar."] },
+  { id: "CA", nome: "CAIS", sub: "Jangadas · Contagem", nivel: 25, situacao: "liberada", ordem: 13, unidade: "paracuru", ocorrencias: ["As jangadas saem com seis e voltam com sete. A contagem é feita na volta."] },
+  { id: "CN", nome: "CAPELA DOS NAVEGANTES", sub: "Ex-votos", nivel: 25, situacao: "liberada", ordem: 14, unidade: "paracuru", ocorrencias: ["Ex-votos de barcos que voltaram. Todos voltaram."] },
+  { id: "VL", nome: "VILA DOS PESCADORES", sub: "Portas abertas", nivel: 30, situacao: "liberada", ordem: 15, unidade: "paracuru", ocorrencias: ["As portas ficam abertas. Os donos voltam e não reconhecem a casa."] },
+  { id: "FA", nome: "FAROL", sub: "112 degraus", nivel: 35, situacao: "liberada", ordem: 16, unidade: "paracuru", ocorrencias: ["A escada tem 112 degraus. Na volta, 113."] },
+  { id: "MD", nome: "O MAR DE DENTRO", sub: "Sem registro", nivel: 40, situacao: "liberada", ordem: 17, unidade: "paracuru", secreta: true, ocorrencias: ["Registro inexistente."] },
 ];
 
 /** Área onde fica o leito de todo paciente novo. */
 export const AREA_INICIAL = "DORMITÓRIO";
 
 export const NOMES_ALAS = PADRAO.filter((a) => !a.secreta).map((a) => a.nome);
+/** Área da Unidade Paracuru (Ato 2). */
+export const ehDaParacuru = (a: Pick<Ala, "unidade">) => a.unidade === "paracuru";
 /** Nível padrão de cada área (usado como nível de ordens antigas que não têm o campo). */
 export const NIVEL_PADRAO_ALA: Record<string, number> = Object.fromEntries(PADRAO.map((a) => [a.nome, a.nivel]));
 
@@ -116,9 +129,10 @@ async function buscarAlas(): Promise<Ala[]> {
   return alas.map((a) => ({ ...a, capitulo: capituloDaArea(a.nome) }));
 }
 
-type QuemEntra = { nivel: number; paginas: { n: number }[] };
-/** O capítulo da área ainda não chegou para este paciente. */
-export const aguardaCapitulo = (a: Ala, p: QuemEntra) => (a.capitulo ?? capituloDaArea(a.nome)) > capituloDoPaciente(p);
+type QuemEntra = { nivel: number; paginas: { n: number }[]; transferidoEm?: Date | null; paginasMar?: { n: number }[] };
+/** O capítulo da área ainda não chegou para este paciente (as de Paracuru contam o capítulo de lá). */
+export const aguardaCapitulo = (a: Ala, p: QuemEntra) =>
+  (a.capitulo ?? capituloDaArea(a.nome)) > (a.unidade === "paracuru" ? capituloMarDoPaciente(p) : capituloDoPaciente(p));
 /** Área aberta para o paciente: liberada, já no capítulo dele e com o nível exigido. */
 export const alaAcessivel = (a: Ala, p: QuemEntra) => a.situacao === "liberada" && !aguardaCapitulo(a, p) && p.nivel >= a.nivel;
 

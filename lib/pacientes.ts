@@ -8,6 +8,7 @@ import { PAGINA_INICIAL } from "./diario-base";
 import type { Automacoes } from "./habilidades";
 import { registrar } from "./historico";
 import { PONTOS_POR_NIVEL } from "./regras";
+import { UNIDADE_INICIAL, type Unidade } from "./paracuru-base";
 
 const HASH_FALSO = bcrypt.hashSync("prontuario-inexistente", 10);
 
@@ -69,10 +70,18 @@ export type Paciente = {
   capitulo?: number; // capítulo da história em que o paciente está (lib/capitulos-base.ts)
   final?: "cosme" | "liberto"; // escolha no porão (definitiva)
   finalEm?: Date;
+  // Ato 2: Unidade Paracuru (lib/paracuru-base.ts).
+  unidade?: Unidade; // unidade onde o paciente está agora (as vagas não misturam unidades)
+  transferidoEm?: Date; // aceitou a ordem de transferência
+  capituloMar?: number; // capítulo de Paracuru (0 = não transferido)
+  paginasMar?: PaginaAchada[]; // páginas do diário da Irmã Celeste
+  paginaNovaMar?: number | null;
+  frascosMar?: string[]; // frascos do mar guardados (área de onde vieram)
+  saisMar?: Record<string, number>; // id → vezes queimado
 };
 
 /** Paciente com todos os campos de jogo preenchidos. */
-type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm" | "ultimaAusencia";
+type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm" | "ultimaAusencia" | "transferidoEm" | "paginaNovaMar";
 export type PacienteJogo = Required<Omit<Paciente, Opcionais | "emCurso">> & Pick<Paciente, Opcionais> & { emCurso: EmCurso | null };
 
 export function normalizar(p: Paciente): PacienteJogo {
@@ -104,6 +113,11 @@ export function normalizar(p: Paciente): PacienteJogo {
     entidades: p.entidades ?? {},
     notas: p.notas ?? [],
     capitulo: p.capitulo ?? 1,
+    unidade: p.unidade ?? UNIDADE_INICIAL,
+    capituloMar: p.capituloMar ?? 0,
+    paginasMar: p.paginasMar ?? [],
+    frascosMar: p.frascosMar ?? [],
+    saisMar: p.saisMar ?? {},
   };
 }
 

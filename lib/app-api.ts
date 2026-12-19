@@ -7,6 +7,7 @@
 import { jwtVerify, SignJWT } from "jose";
 import type { PacienteJogo } from "./pacientes";
 import { xpParaProximoNivel } from "./regras";
+import { motivoSemTransferencia } from "./paracuru-base";
 
 const DIAS_TOKEN = 30;
 const PUBLICO = "marito-app";
@@ -115,6 +116,15 @@ export function pacienteParaApp(p: PacienteJogo) {
     luas: p.luas,
     entidades: p.entidades,
     acompanhante: p.acompanhante ?? null,
+    // Ato 2: Unidade Paracuru.
+    unidade: p.unidade,
+    transferidoEm: ms(p.transferidoEm),
+    podeTransferir: !motivoSemTransferencia(p),
+    capituloMar: p.capituloMar,
+    paginasMar: p.paginasMar.map((x) => ({ n: x.n, em: ms(x.em), area: x.area })),
+    paginaNovaMar: p.paginaNovaMar ?? null,
+    frascosMar: p.frascosMar.length,
+    saisMar: p.saisMar,
   };
 }
 export type PacienteApp = ReturnType<typeof pacienteParaApp>;

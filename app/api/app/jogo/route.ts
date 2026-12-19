@@ -11,6 +11,20 @@ import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
 import { naoLidos } from "@/lib/bilhetes";
 import { contarPedidos } from "@/lib/convivio";
+import {
+  CAPITULO_MAR_MAX,
+  CAPITULOS_MAR,
+  capituloMarDoPaciente,
+  capituloDaPaginaMar,
+  ehAreaMar,
+  FIM_PAGINA_12,
+  PAGINAS_MAR,
+  paginasDoCapituloMar,
+  proximaPaginaMar,
+  SAIS_MAR,
+  TOTAL_PAGINAS_MAR,
+  ULTIMA_MAR,
+} from "@/lib/paracuru-base";
 
 export const OPTIONS = opcoes;
 
@@ -48,11 +62,14 @@ export async function GET(req: Request) {
   const cap = capituloDoPaciente(p);
 
   const ve = revelaAlaZero(p.atributos);
-  const areas = alas.map((a) => {
+  // As áreas de Paracuru só existem para quem foi transferido.
+  const noMar = !!p.transferidoEm;
+  const areas = alas.filter((a) => noMar || a.unidade !== "paracuru").map((a) => {
     const acessivel = alaAcessivel(a, p);
     const escondida = !!a.secreta && !ve && !acessivel;
     return {
       id: a.id,
+      unidade: a.unidade ?? "serra",
       nome: a.secreta && !ve ? nomeSecreto(a.nome, p.nivel) : a.nome,
       sub: a.sub,
       nivel: a.secreta && !ve && !acessivel ? 0 : a.nivel,
@@ -92,7 +109,7 @@ export async function GET(req: Request) {
   const sais = reduzidos.map((r) => ({ id: r.id, nome: nomeDoReduzido(r.id, r.nome, cap), raridade: r.raridade, descricao: r.descricao, fala: p.entidades[r.id] ? r.fala : null }));
 
   const quadro = {
-    missoes: missoes.filter((m) => !secretas.has(m.local)),
+    missoes: missoes.filter((m) => !secretas.has(m.local) && (noMar || !ehAreaMar(m.local))),
     areas,
     capitulo: {
       atual: cap,
@@ -110,6 +127,7 @@ export async function GET(req: Request) {
     papeis,
     proximaPagina: prox ? { n: prox.n, area: prox.area } : null,
     sais,
+    paracuru: noMar ? quadroMar(p, nome) : null,
   };
   const v = createHash("sha1").update(JSON.stringify(quadro)).digest("base64url").slice(0, 16);
   const igual = url.searchParams.get("v") === v;
@@ -124,4 +142,38 @@ export async function GET(req: Request) {
     pendencias: { bilhetes, pedidos },
     ...(relatorio?.itens.length ? { relatorio } : {}),
   });
+}
+
+/** O que o app precisa de Paracuru: capítulos, papéis da Irmã Celeste e a prateleira do mar. */
+function quadroMar(p: NonNullable<Awaited<ReturnType<typeof sincronizarPaciente>>>, nome: string) {
+  const cap = capituloMarDoPaciente(p);
+  const tem = new Set(p.paginasMar.map((x) => x.n));
+  if (tem.size >= TOTAL_PAGINAS_MAR) tem.add(ULTIMA_MAR);
+  const papeis = PAGINAS_MAR.filter((x) => tem.has(x.n)).map((x) => ({
+    n: x.n,
+    mes: x.mes,
+    area: x.area,
+    texto: (x.n === 12 && p.final ? `${x.texto}\n${FIM_PAGINA_12[p.final]}` : x.texto).replaceAll("{nome}", nome),
+  }));
+  const nProx = proximaPaginaMar([...tem]);
+  const prox = nProx && capituloDaPaginaMar(nProx) <= cap ? PAGINAS_MAR.find((x) => x.n === nProx) : undefined;
+  return {
+    capitulo: {
+      atual: cap,
+      max: CAPITULO_MAR_MAX,
+      lista: CAPITULOS_MAR.map(({ n, titulo, data, circular, nivel }) => ({
+        n,
+        titulo,
+        data,
+        circular,
+        nivel,
+        liberado: n <= cap,
+        disponivel: n <= CAPITULO_MAR_MAX,
+        faltamPapeis: n > CAPITULOS_MAR[0].n ? paginasDoCapituloMar(n - 1).filter((x) => !tem.has(x)) : [],
+      })),
+    },
+    papeis,
+    proximaPagina: prox ? { n: prox.n, mes: prox.mes, area: prox.area } : null,
+    sais: SAIS_MAR.map((s) => ({ id: s.id, nome: s.nome, raridade: s.raridade, descricao: s.descricao, area: s.area, fala: p.saisMar[s.id] ? s.fala : null })),
+  };
 }

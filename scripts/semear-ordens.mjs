@@ -15,6 +15,10 @@ const ordens = [
   { codigo: "OS-008", titulo: "Ronda na Ala C", ala: "ALA C", descricao: "Verificar as portas do 2º andar. Cheiro de palha e de caixote novo.", nivel: 4, xp: 220, duracao: s("00:40"), cosme: { titulo: "Abrir os caixotes de Fortaleza", descricao: "Com cuidado. Há gente dentro." } },
   { codigo: "OS-009", titulo: "Apagar as velas", ala: "CAPELA", descricao: "Verificar se as velas estão apagadas. Elas voltam a acender.", nivel: 6, xp: 300, duracao: s("00:50"), cosme: { titulo: "Acender as velas", descricao: "O padre gostava delas acesas." } },
   { codigo: "OS-010", titulo: "Descer ao porão", ala: "ALA ZERO", descricao: "Contar os frascos da prateleira. Não responder se chamarem pelo nome.", nivel: 8, xp: 420, duracao: s("01:00"), cosme: { titulo: "Contar os frascos", descricao: "Sempre faltava um. Não falta mais." } },
+  // Ato 2: Unidade Paracuru, capítulo 6 (XP por segundo de capítulo: 8).
+  { codigo: "OP-01", titulo: "Recolher o que a maré trouxe", ala: "PRAIA", descricao: "Anotar de cada um o nome, a idade e o que falta.", nivel: 20, xp: 480, duracao: s("01:00") },
+  { codigo: "OP-02", titulo: "Trocar a areia dos leitos", ala: "ENFERMARIA DAS DUNAS", descricao: "Os leitos ficam virados para o mar. Não virar.", nivel: 20, xp: 1440, duracao: s("03:00") },
+  { codigo: "OP-03", titulo: "Devolver ao mar o que não é de ninguém", ala: "PRAIA", descricao: "Um chinelo, uma rede, um nome sem dono.", nivel: 20, xp: 2400, duracao: s("05:00") },
 ].map((o) => ({ ...o, situacao: "pub", vezes: 0, autor: "Dr. Aristoph" }));
 
 const cliente = new MongoClient(process.env.MONGODB_URI);

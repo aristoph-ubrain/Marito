@@ -32,6 +32,11 @@ const ACOES = {
   rasgarBilhete: (a: unknown[]) => acoes.rasgar(a[0] as string),
   cienteAvisos: () => acoes.cienteAvisos(),
   escolherFinal: (a: unknown[]) => acoes.escolherFinal(a[0] as "aceitar" | "resistir"),
+  // Ato 2: Unidade Paracuru.
+  transferir: () => acoes.transferir(),
+  trocarUnidade: (a: unknown[]) => acoes.trocarUnidade(a[0]),
+  lerPaginaMar: () => acoes.lerPaginaNovaMar(),
+  queimarMar: () => acoes.queimarFrascoMar(),
 } as const;
 
 /**
