@@ -11,6 +11,7 @@ import { listarEntidades } from "@/lib/entidades";
 import { diaBrasilia } from "@/lib/regras";
 import { naoLidos } from "@/lib/bilhetes";
 import { contarPedidos } from "@/lib/convivio";
+import { listarClasses } from "@/lib/classes";
 import {
   CAPITULO_MAR_MAX,
   CAPITULOS_MAR,
@@ -46,13 +47,14 @@ export async function GET(req: Request) {
   const prontuario = await prontuarioDoPedido(req);
   if (!prontuario) return SEM_TOKEN();
   const url = new URL(req.url);
-  const [p, alas, missoes, paginas, reduzidos, bilhetes] = await Promise.all([
+  const [p, alas, missoes, paginas, reduzidos, bilhetes, classes] = await Promise.all([
     sincronizarPaciente(prontuario),
     listarAlas(),
     listarMissoesPublicadas(),
     listarPaginas(),
     listarEntidades(),
     naoLidos(prontuario),
+    listarClasses(),
   ]);
   if (!p) return erro("Paciente não encontrado.", 404);
   const [pedidos, relatorio] = await Promise.all([
@@ -128,6 +130,8 @@ export async function GET(req: Request) {
     proximaPagina: prox ? { n: prox.n, area: prox.area } : null,
     sais,
     paracuru: noMar ? quadroMar(p, nome) : null,
+    // Cor do carimbo de cada classe (o autor escolhe no painel): a ficha usa a do paciente.
+    classes: classes.map((c) => ({ nome: c.nome, cor: c.cor })),
   };
   const v = createHash("sha1").update(JSON.stringify(quadro)).digest("base64url").slice(0, 16);
   const igual = url.searchParams.get("v") === v;
