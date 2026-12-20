@@ -8,6 +8,7 @@ import { jwtVerify, SignJWT } from "jose";
 import type { PacienteJogo } from "./pacientes";
 import { xpParaProximoNivel } from "./regras";
 import { motivoSemTransferencia } from "./paracuru-base";
+import { classesRecebidas, classeVisivel } from "./classes-recebidas";
 
 const DIAS_TOKEN = 30;
 const PUBLICO = "marito-app";
@@ -86,7 +87,9 @@ export function pacienteParaApp(p: PacienteJogo) {
     profissao: p.profissao,
     relato: p.relato,
     diagnostico: p.diagnostico,
-    classe: p.classe,
+    classe: classeVisivel(p),
+    classeHistoria: p.classe,
+    classesRecebidas: classesRecebidas(p).map((c) => ({ nome: c.nome, em: ms(c.em) })),
     foto: p.foto ?? null,
     leito: p.ala,
     quarto: p.quarto,

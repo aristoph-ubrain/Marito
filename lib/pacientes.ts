@@ -60,6 +60,8 @@ export type Paciente = {
   classeAnterior?: string; // carimbo riscado na ficha
   classeEm?: Date; // última reclassificação
   classeMotivo?: string;
+  classesRecebidas?: { nome: string; em: Date | null }[]; // classes dadas pela história (lib/classes-recebidas.ts)
+  classeExibida?: string | null; // a que o paciente escolheu mostrar (null = a da história)
   paginas?: PaginaAchada[]; // páginas do diário encontradas
   paginaNova?: number | null; // achada e ainda não lida (aviso no diário)
   luas?: number; // Luas Negras guardadas (invocam entidades)
@@ -81,7 +83,7 @@ export type Paciente = {
 };
 
 /** Paciente com todos os campos de jogo preenchidos. */
-type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm" | "ultimaAusencia" | "transferidoEm" | "paginaNovaMar";
+type Opcionais = "recusou0112" | "aceitou0112" | "foto" | "avisosVistosEm" | "classeAnterior" | "classeEm" | "classeMotivo" | "paginaNova" | "acompanhante" | "final" | "finalEm" | "ultimaAusencia" | "transferidoEm" | "paginaNovaMar" | "classesRecebidas" | "classeExibida";
 export type PacienteJogo = Required<Omit<Paciente, Opcionais | "emCurso">> & Pick<Paciente, Opcionais> & { emCurso: EmCurso | null };
 
 export function normalizar(p: Paciente): PacienteJogo {

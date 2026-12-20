@@ -14,7 +14,8 @@ import { registrar } from "@/lib/historico";
 import { listarAvisos, marcarAvisosVistos, type Avisos } from "@/lib/avisos";
 import { colecaoPacientes } from "@/lib/pacientes";
 import { ehOpcaoFoto } from "@/components/Figurinha";
-import { LIMITE_RELATO, validarRelato } from "@/lib/cadastro";
+import { LIMITE_RELATO, validarIdentificacao, validarRelato } from "@/lib/cadastro";
+import { classesRecebidas, receberClasse } from "@/lib/classes-recebidas";
 import { enviarBilhete, LIMITE_BILHETE, rasgarBilhete } from "@/lib/bilhetes";
 import { BONUS_PRIMEIRA_VISITA_ALA, diaBrasilia, dois } from "@/lib/regras";
 import {
@@ -107,6 +108,42 @@ export async function editarRelato(texto: string): Promise<Resposta> {
   revalidatePath("/historico");
   revalidatePath("/coordenacao/pacientes");
   return { ok: true, msg: "Relato atualizado." };
+}
+
+/** O carimbo da ficha: o paciente escolhe entre as classes que já recebeu (a história não muda). */
+export async function escolherClasse(nome: unknown): Promise<Resposta> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return SEM_SESSAO;
+  if (typeof nome !== "string" || !nome) return { ok: false, erro: "Classe inválida." };
+  const r = await mutarPaciente(prontuario, (p) => {
+    if (!classesRecebidas(p).some((c) => c.nome === nome)) return { erro: "Você ainda não recebeu esta classe." };
+    const exibida = nome === p.classe ? null : nome;
+    if ((p.classeExibida ?? null) === exibida) return null;
+    return { set: { classeExibida: exibida } };
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath("/", "layout");
+  return { ok: true, msg: `Carimbo da ficha: ${nome}.` };
+}
+
+/** O paciente corrige os próprios dados pessoais (prontuário, leito e internação não mudam). */
+export async function editarDados(d: unknown): Promise<Resposta> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return SEM_SESSAO;
+  const x = (d ?? {}) as Record<string, unknown>;
+  const s = (k: string) => (typeof x[k] === "string" ? (x[k] as string) : typeof x[k] === "number" ? String(x[k]) : "");
+  const v = validarIdentificacao({ nome: s("nome"), idade: s("idade"), sexo: s("sexo"), altura: s("altura").replace(/\s*m$/, ""), nacionalidade: s("nacionalidade"), profissao: s("profissao") });
+  if (typeof v === "string") return { ok: false, erro: v };
+  const col = await colecaoPacientes();
+  const antes = await col.findOne({ prontuario }, { projection: { _id: 0, nome: 1, idade: 1, sexo: 1, altura: 1, nacionalidade: 1, profissao: 1 } });
+  if (!antes) return SEM_SESSAO;
+  const rotulos: Record<keyof typeof v, string> = { nome: "nome", idade: "idade", sexo: "sexo", altura: "altura", nacionalidade: "nacionalidade", profissao: "profissão" };
+  const mudou = (Object.keys(v) as (keyof typeof v)[]).filter((k) => String(antes[k]) !== String(v[k]));
+  if (!mudou.length) return { ok: true, msg: "Nada mudou." };
+  await col.updateOne({ prontuario }, { $set: v });
+  await registrar(prontuario, [{ em: new Date(), tipo: "ev", codigo: "DP", texto: `Dados pessoais corrigidos pelo paciente: ${mudou.map((k) => rotulos[k]).join(", ")}.` }]);
+  revalidatePath("/", "layout");
+  return { ok: true, msg: "Dados atualizados." };
 }
 
 /* ---------- Missões ---------- */
@@ -630,6 +667,7 @@ export async function escolherFinal(escolha: "aceitar" | "resistir"): Promise<Re
         classeAnterior: p.classe,
         classeEm: agora,
         classeMotivo: escolha === "aceitar" ? "Paciente reconhecido." : "Paciente voltou a ser quem era.",
+        ...receberClasse(p, classe, agora),
         notas: [...p.notas, `c5-final-${final}`],
         anotacoes: [...p.anotacoes, { em: new Date(agora.getTime() + 5), autor: AUTOR_MEDICO, texto: NOTA_FINAL[final] }],
         // Quem resiste não ouve mais o 0112.
@@ -673,6 +711,7 @@ export async function transferir(): Promise<Resposta> {
         classeAnterior: atual.classe,
         classeEm: agora,
         classeMotivo: MOTIVO_PARACURU,
+        ...receberClasse(atual, CLASSE_PARACURU, agora),
         diagnostico: diagnosticoMar(CAPITULO_CHEGADA),
         emCurso: null,
         paralelas: [],

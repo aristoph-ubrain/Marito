@@ -1,5 +1,5 @@
 import { json, opcoes, prontuarioDoPedido, SEM_TOKEN } from "@/lib/app-api";
-import { naoLidos } from "@/lib/bilhetes";
+import { BILHETES_POR_DIA, enviadosHoje, naoLidos } from "@/lib/bilhetes";
 import { listarConvivio, sugerirConvivio } from "@/lib/convivio";
 
 export const OPTIONS = opcoes;
@@ -17,7 +17,7 @@ const cor = (c: string) => CORES[c] ?? c;
 export async function GET(req: Request) {
   const eu = await prontuarioDoPedido(req);
   if (!eu) return SEM_TOKEN();
-  const [{ amigos, recebidos, enviados }, sugestoes, bilhetes] = await Promise.all([listarConvivio(eu), sugerirConvivio(eu), naoLidos(eu)]);
+  const [{ amigos, recebidos, enviados }, sugestoes, bilhetes, hoje] = await Promise.all([listarConvivio(eu), sugerirConvivio(eu), naoLidos(eu), enviadosHoje(eu)]);
   return json({
     ok: true,
     amigos: amigos.map((a) => ({ ...a, cor: cor(a.cor), classeCor: cor(a.classeCor) })),
@@ -25,5 +25,8 @@ export async function GET(req: Request) {
     enviados,
     sugestoes,
     bilhetesNaoLidos: bilhetes,
+    // Visita ao dormitório: quantos bilhetes ainda dá para mandar hoje.
+    bilhetesRestam: Math.max(0, BILHETES_POR_DIA - hoje),
+    bilhetesPorDia: BILHETES_POR_DIA,
   });
 }

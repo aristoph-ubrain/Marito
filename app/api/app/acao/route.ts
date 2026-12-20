@@ -12,6 +12,8 @@ const ACOES = {
   distribuir: (a: unknown[]) => acoes.registrarAvaliacao(a[0] as Record<string, unknown>),
   foto: (a: unknown[]) => acoes.escolherFoto(a[0] as number),
   relato: (a: unknown[]) => acoes.editarRelato(a[0] as string),
+  classe: (a: unknown[]) => acoes.escolherClasse(a[0]),
+  dados: (a: unknown[]) => acoes.editarDados(a[0]),
   iniciar: (a: unknown[]) => acoes.iniciarMissao(a[0] as string),
   // A fila saiu (18/12/2026): versões antigas do app que ainda pedem "enfileirar" iniciam em paralelo.
   enfileirar: (a: unknown[]) => acoes.iniciarMissao(a[0] as string),

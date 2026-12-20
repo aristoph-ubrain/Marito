@@ -1,8 +1,9 @@
 import { listarClasses } from "./classes";
 import { listarEntidades } from "./entidades";
 import { banco, umaVez } from "./db";
-import { buscarPaciente, colecaoPacientes, normalizar } from "./pacientes";
+import { buscarPaciente, colecaoPacientes, normalizar, type PacienteJogo } from "./pacientes";
 import { diaBrasilia, dois } from "./regras";
+import { classeVisivel } from "./classes-recebidas";
 
 /** `_id` canônico ("0108:0121", em ordem) impede pedidos cruzados duplicados. */
 export type Vinculo = { _id: string; de: string; para: string; estado: "pendente" | "aceito"; criadoEm: Date; aceitoEm?: Date };
@@ -24,6 +25,11 @@ export type Colega = {
   acompanhante: { id: string; nome: string; vezes: number } | null; // entidade que acompanha a ficha (vezes = quantas tem)
   entidades: number; // quantas entidades diferentes já invocou
   foto?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  /** Abriu o app nos últimos 15 min (visita ao dormitório e cartão do convívio). */
+  acordado?: boolean;
+  /** Só para amigos: a ficha pendurada na cabeceira (visita ao dormitório). */
+  diagnostico?: string;
+  relato?: string;
 };
 
 export async function colecaoConvivio() {
@@ -61,6 +67,7 @@ export async function listarConvivio(eu: string) {
     : [];
   const cores = new Map((await listarClasses()).map((c) => [c.nome, c.cor]));
   const nomesEnt = new Map((await listarEntidades()).map((e) => [e.id, e.nome]));
+  const agora = Date.now();
   const publico = (id: string): Colega | null => {
     const d = docs.find((x) => x.prontuario === id);
     if (!d) return null;
@@ -70,14 +77,17 @@ export async function listarConvivio(eu: string) {
       nome: p.nome,
       nivel: dois(p.nivel),
       ala: p.local,
-      situacao: p.emCurso ? `Em atividade · ${p.emCurso.codigo}` : "Acordado",
-      cor: p.emCurso ? "var(--color-verde)" : "var(--color-tinta-suave)",
+      situacao: situacaoDe(p, agora),
+      acordado: acordado(p, agora),
+      cor: acordado(p, agora) ? "var(--color-verde)" : "var(--color-tinta-suave)",
       atributos: Object.values(p.atributos),
-      classe: p.classe,
-      classeCor: cores.get(p.classe) ?? "var(--color-tinta)",
+      classe: classeVisivel(p),
+      classeCor: cores.get(classeVisivel(p)) ?? "var(--color-tinta)",
       acompanhante: p.acompanhante && p.entidades[p.acompanhante] ? { id: p.acompanhante, nome: nomesEnt.get(p.acompanhante) ?? "", vezes: p.entidades[p.acompanhante] } : null,
       entidades: Object.keys(p.entidades).length,
       foto: p.foto,
+      diagnostico: p.diagnostico,
+      relato: p.relato,
     };
   };
 
@@ -233,4 +243,27 @@ export async function sugerirConvivio(eu: string): Promise<Sugestao[]> {
     .map((id) => docs.find((d) => d.prontuario === id))
     .filter((d): d is NonNullable<typeof d> => !!d)
     .map((d) => (d.prontuario === estranho ? { ...publicoDe(d), foto: null, motivo: "Sugerido por: ██████", estranha: true } : { ...publicoDe(d), motivo: motivos.get(d.prontuario) ?? "" }));
+}
+
+/* ---------- Estado do colega (acordado ou dormindo) ---------- */
+
+/** Abriu o app há menos que isto: acordado. */
+const ACORDADO_MS = 15 * 60 * 1000;
+const acordado = (p: PacienteJogo, agora: number) => agora - new Date(p.vistoEm).getTime() < ACORDADO_MS;
+
+function haQuanto(ms: number) {
+  const min = Math.floor(ms / 60000);
+  if (min < 60) return `há ${Math.max(1, min)} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "há 1 dia" : `há ${d} dias`;
+}
+
+/** "Acordado", "Acordado · em atividade (OS-005)", "Dormindo · há 3 h", "Dormindo · há 3 h · OS-002 rodando". */
+function situacaoDe(p: PacienteJogo, agora: number) {
+  const rodando = [p.emCurso, ...p.paralelas].find((m) => m && new Date(m.inicio).getTime() + m.duracao * 1000 > agora);
+  if (acordado(p, agora)) return rodando ? `Acordado · em atividade (${rodando.codigo})` : "Acordado";
+  const fora = haQuanto(agora - new Date(p.vistoEm).getTime());
+  return rodando ? `Dormindo · ${fora} · ${rodando.codigo} rodando` : `Dormindo · ${fora}`;
 }

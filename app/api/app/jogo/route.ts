@@ -131,7 +131,7 @@ export async function GET(req: Request) {
     sais,
     paracuru: noMar ? quadroMar(p, nome) : null,
     // Cor do carimbo de cada classe (o autor escolhe no painel): a ficha usa a do paciente.
-    classes: classes.map((c) => ({ nome: c.nome, cor: c.cor })),
+    classes: classes.map((c) => ({ nome: c.nome, cor: c.cor, descricao: c.descricao })),
   };
   const v = createHash("sha1").update(JSON.stringify(quadro)).digest("base64url").slice(0, 16);
   const igual = url.searchParams.get("v") === v;

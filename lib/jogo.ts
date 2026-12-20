@@ -21,6 +21,7 @@ import { CHANCE_LUA } from "./entidades-base";
 import { paginasPorArea } from "./diario";
 import { CLASSE_COMPATIVEL, CLASSES_DA_HISTORIA, diagnosticoDa, ehCompativel, notasNovas } from "./aristoph";
 import { automacaoLiberada, chanceDobro, xpComHabilidade, tetoOfflineMin } from "./habilidades";
+import { receberClasse } from "./classes-recebidas";
 import {
   areaDaFrascos,
   CAPITULO_CHEGADA,
@@ -268,7 +269,7 @@ export function calcularPendencias(p: PacienteJogo, agora: Date, ctx: Contexto =
   }
   // O Programa confirma a compatibilidade com Vínculo 5 ou, no máximo, no capítulo 4 (reclassificação automática).
   if (ehCompativel(capitulo, comoFica.atributos?.VIN ?? 0) && !CLASSES_DA_HISTORIA.includes(comoFica.classe)) {
-    Object.assign(set, { classe: CLASSE_COMPATIVEL, classeAnterior: comoFica.classe, classeEm: agora, classeMotivo: "Compatibilidade confirmada pelo Programa de Avaliação Contínua." });
+    Object.assign(set, { classe: CLASSE_COMPATIVEL, classeAnterior: comoFica.classe, classeEm: agora, classeMotivo: "Compatibilidade confirmada pelo Programa de Avaliação Contínua.", ...receberClasse(comoFica, CLASSE_COMPATIVEL, agora) });
     historico.push({ em: new Date(agora.getTime() + 4), tipo: "ev", codigo: "EV-CL", texto: `Reclassificação: ${comoFica.classe} → ${CLASSE_COMPATIVEL}. Compatibilidade confirmada pelo Programa de Avaliação Contínua.` });
     comoFica.classe = CLASSE_COMPATIVEL;
   }
