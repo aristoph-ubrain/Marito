@@ -1,3 +1,4 @@
+import type { OpcaoFotoJogo } from "./fotos-mar";
 import { listarClasses } from "./classes";
 import { listarEntidades } from "./entidades";
 import { banco, umaVez } from "./db";
@@ -24,7 +25,7 @@ export type Colega = {
   classeCor: string; // cor do carimbo da classe
   acompanhante: { id: string; nome: string; vezes: number } | null; // entidade que acompanha a ficha (vezes = quantas tem)
   entidades: number; // quantas entidades diferentes já invocou
-  foto?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  foto?: OpcaoFotoJogo;
   /** Abriu o app nos últimos 15 min (visita ao dormitório e cartão do convívio). */
   acordado?: boolean;
   /** Só para amigos: a ficha pendurada na cabeceira (visita ao dormitório). */

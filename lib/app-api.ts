@@ -4,6 +4,7 @@
  * `Authorization: Bearer <token>` nas chamadas seguintes. As regras continuam
  * todas no servidor, as mesmas do jogo web.
  */
+import { fotosMarLiberadas } from "./fotos-mar";
 import { jwtVerify, SignJWT } from "jose";
 import type { PacienteJogo } from "./pacientes";
 import { xpParaProximoNivel } from "./regras";
@@ -91,6 +92,7 @@ export function pacienteParaApp(p: PacienteJogo) {
     classeHistoria: p.classe,
     classesRecebidas: classesRecebidas(p).map((c) => ({ nome: c.nome, em: ms(c.em) })),
     foto: p.foto ?? null,
+    fotosLiberadas: fotosMarLiberadas(p),
     leito: p.ala,
     quarto: p.quarto,
     local: p.local,

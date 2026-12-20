@@ -1,5 +1,6 @@
 "use client";
 
+import { fotoDoSite } from "@/lib/fotos-mar";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -85,7 +86,7 @@ export function Convivio({
             <div><b>Situação:</b> {c.situacao}</div>
           </div>
           <div className="relative flex-none">
-            {c.foto ? <Figurinha opcao={c.foto} prontuario={c.prontuario} largura={96} giro={-2} prefixo={`col${c.prontuario}`} classe={c.classe} corClasse={c.classeCor} /> : <Foto3x4 largura={90} giro={-2} />}
+            {fotoDoSite(c.foto) ? <Figurinha opcao={fotoDoSite(c.foto)!} prontuario={c.prontuario} largura={96} giro={-2} prefixo={`col${c.prontuario}`} classe={c.classe} corClasse={c.classeCor} /> : <Foto3x4 largura={90} giro={-2} />}
             {c.acompanhante && (
               <span className="absolute -bottom-3 -left-4 flex items-center gap-0.5" title={`${c.acompanhante.nome} ×${c.acompanhante.vezes}`}>
                 <span className="flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-tinta bg-[#f4efe2] shadow-[0_2px_5px_rgba(0,0,0,.35)]">
@@ -230,7 +231,7 @@ export function Convivio({
           <div key={a.prontuario} className="flex flex-col gap-2 border-[1.5px] border-tinta bg-papel-claro p-3">
             <div className="flex justify-between border-b border-dashed border-tinta pb-1.5 text-[11px]"><span>PRONT. {a.prontuario}</span><span>{a.ala}</span></div>
             <div className="flex items-center gap-2.5">
-              {a.foto ? <Figurinha opcao={a.foto} largura={52} giro={0} carimbo={false} prefixo={`am${a.prontuario}`} /> : <Foto3x4 largura={44} giro={0} />}
+              {fotoDoSite(a.foto) ? <Figurinha opcao={fotoDoSite(a.foto)!} largura={52} giro={0} carimbo={false} prefixo={`am${a.prontuario}`} /> : <Foto3x4 largura={44} giro={0} />}
               <div className="flex flex-1 flex-col gap-0.5">
                 <span className="font-maquina text-[17px]">{a.nome}</span>
                 <span className="flex items-center gap-1 text-xs"><span style={{ color: a.classeCor }}>{a.classe}</span> · Nv. {a.nivel}{a.acompanhante && <DesenhoEntidade id={a.acompanhante.id} tamanho={20} />}</span>

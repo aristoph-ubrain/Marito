@@ -1,4 +1,5 @@
 import { AREA_INICIAL } from "./alas";
+import type { OpcaoFotoJogo } from "./fotos-mar";
 import bcrypt from "bcryptjs";
 import { MongoServerError } from "mongodb";
 import { ATRIBUTO_INICIAL, ATRIBUTOS_REMOVIDOS, atributosIniciais, atributosZerados, CHAVES, type ChaveAtributo } from "./atributos";
@@ -48,7 +49,7 @@ export type Paciente = {
   concluidas?: Record<string, number>;
   diagnostico?: string;
   anotacoes?: Anotacao[];
-  foto?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10; // figurinha escolhida na ficha
+  foto?: OpcaoFotoJogo; // figurinha escolhida na ficha (11–13: Paracuru)
   recusou0112?: string; // dia em que recusou o pedido do 0112
   aceitou0112?: boolean;
   avisosVistosEm?: Date; // último "CIENTE" nos avisos

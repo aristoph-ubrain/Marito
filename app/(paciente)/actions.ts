@@ -13,7 +13,7 @@ import { buscarPaciente } from "@/lib/pacientes";
 import { registrar } from "@/lib/historico";
 import { listarAvisos, marcarAvisosVistos, type Avisos } from "@/lib/avisos";
 import { colecaoPacientes } from "@/lib/pacientes";
-import { ehOpcaoFoto } from "@/components/Figurinha";
+import { ehFotoJogo, fotoDoSal, fotoLiberada } from "@/lib/fotos-mar";
 import { LIMITE_RELATO, validarIdentificacao, validarRelato } from "@/lib/cadastro";
 import { classesRecebidas, receberClasse } from "@/lib/classes-recebidas";
 import { enviarBilhete, LIMITE_BILHETE, rasgarBilhete } from "@/lib/bilhetes";
@@ -88,8 +88,13 @@ export async function registrarAvaliacao(alocacao: Record<string, unknown>): Pro
 export async function escolherFoto(opcao: number): Promise<Resposta> {
   const prontuario = await prontuarioDaSessao();
   if (!prontuario) return SEM_SESSAO;
-  if (!ehOpcaoFoto(opcao)) return { ok: false, erro: "Opção de foto inválida." };
-  await (await colecaoPacientes()).updateOne({ prontuario }, { $set: { foto: opcao } });
+  if (!ehFotoJogo(opcao)) return { ok: false, erro: "Opção de foto inválida." };
+  const col = await colecaoPacientes();
+  if (opcao > 10) {
+    const p = await col.findOne({ prontuario }, { projection: { saisMar: 1 } });
+    if (!p || !fotoLiberada(p, opcao)) return { ok: false, erro: "Essa foto ainda está no mar." };
+  }
+  await col.updateOne({ prontuario }, { $set: { foto: opcao } });
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -766,7 +771,7 @@ export async function lerPaginaNovaMar(): Promise<Resposta> {
 }
 
 export type ResultadoSalMar =
-  | { ok: true; id: string; eco: boolean; nome: string; raridade: RaridadeMar; descricao: string; fala: string }
+  | { ok: true; id: string; eco: boolean; nome: string; raridade: RaridadeMar; descricao: string; fala: string; figurinha: number | null }
   | { ok: false; erro: string };
 
 /** Queima o frasco do mar mais antigo: o sal sai da área de onde ele veio (a Celeste, garantida depois dos 12 papéis). */
@@ -787,5 +792,5 @@ export async function queimarFrascoMar(): Promise<ResultadoSalMar> {
   });
   if (!r.ok) return { ok: false, erro: r.erro };
   revalidatePath("/", "layout");
-  return { ok: true, id: sal.id, eco, nome: sal.nome, raridade: sal.raridade, descricao: sal.descricao, fala: sal.fala };
+  return { ok: true, id: sal.id, eco, nome: sal.nome, raridade: sal.raridade, descricao: sal.descricao, fala: sal.fala, figurinha: eco ? null : fotoDoSal(sal.id) };
 }

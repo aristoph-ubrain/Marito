@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Carregando } from "@/components/Carregando";
+import { fotoDoSite } from "@/lib/fotos-mar";
 import { FotoProntuario } from "@/components/Figurinha";
 import { BarraXp, Carimbo, Titulo } from "@/components/ui";
 import { pacienteAtual } from "@/lib/dal";
@@ -22,7 +23,7 @@ async function Avaliacao() {
             <div><b>Classificação:</b> {p.classe}</div>
             <div><b>Nível atual:</b> {dois(p.nivel)}</div>
           </div>
-          <FotoProntuario opcao={p.foto} prontuario={p.prontuario} prefixo="aval" classe={p.classe} corClasse={classe.cor} />
+          <FotoProntuario opcao={fotoDoSite(p.foto)} prontuario={p.prontuario} prefixo="aval" classe={p.classe} corClasse={classe.cor} />
         </div>
         <Carimbo cor={classe.cor}>CLASSE: {p.classe}</Carimbo>
       </section>
