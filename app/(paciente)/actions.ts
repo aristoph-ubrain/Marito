@@ -794,3 +794,48 @@ export async function queimarFrascoMar(): Promise<ResultadoSalMar> {
   revalidatePath("/", "layout");
   return { ok: true, id: sal.id, eco, nome: sal.nome, raridade: sal.raridade, descricao: sal.descricao, fala: sal.fala, figurinha: eco ? null : fotoDoSal(sal.id) };
 }
+
+export type ResultadoRitualMar =
+  | { ok: true; queimadas: number; resultados: { id: string; nome: string; raridade: RaridadeMar; vezes: number; nova: boolean; fala: string }[]; figurinhas: number[] }
+  | { ok: false; erro: string };
+
+/** Queima todos os frascos do mar de uma vez: cada um sorteia na área de onde veio; resumo por sal. */
+export async function queimarTodosMar(): Promise<ResultadoRitualMar> {
+  const prontuario = await prontuarioDaSessao();
+  if (!prontuario) return { ok: false, erro: "Sessão expirada. Entre novamente." };
+  let resultados: { id: string; nome: string; raridade: RaridadeMar; vezes: number; nova: boolean; fala: string }[] = [];
+  let queimadas = 0;
+  const r = await mutarPaciente(prontuario, (p, agora) => {
+    if (!p.frascosMar.length) return { erro: "Nenhum frasco do mar guardado." };
+    queimadas = p.frascosMar.length;
+    const saisMar = { ...p.saisMar };
+    const contagem = new Map<string, number>();
+    p.frascosMar.forEach((area, i) => {
+      // A Celeste continua garantida no primeiro frasco, como na queima de um por um.
+      const sal = i === 0 && celesteGarantida(p) ? SAIS_MAR.find((s) => s.id === SAL_CELESTE)! : sortearSalMar(area, Math.random());
+      contagem.set(sal.id, (contagem.get(sal.id) ?? 0) + 1);
+    });
+    resultados = [...contagem.entries()].map(([id, vezes]) => {
+      const sal = SAIS_MAR.find((s) => s.id === id)!;
+      const nova = !saisMar[id];
+      saisMar[id] = (saisMar[id] ?? 0) + vezes;
+      return { id, nome: sal.nome, raridade: sal.raridade, vezes, nova, fala: sal.fala };
+    });
+    const primeira = resultados.find((x) => x.nova)?.id ?? resultados[0].id;
+    return {
+      set: { frascosMar: [], saisMar, ...(p.acompanhante ? {} : { acompanhante: primeira }) },
+      historico: [{
+        em: agora,
+        tipo: "ev" as const,
+        codigo: "EV-SAL",
+        texto: `${queimadas} frascos do mar queimados: ${resultados.map((x) => `${x.nome}${x.vezes > 1 ? ` ×${x.vezes}` : ""}`).join(", ")}.`,
+      }],
+    };
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath("/", "layout");
+  const ordem = ["lendaria", "rara", "incomum", "comum"];
+  resultados.sort((a, b) => Number(b.nova) - Number(a.nova) || ordem.indexOf(a.raridade) - ordem.indexOf(b.raridade));
+  const figurinhas = resultados.filter((x) => x.nova).map((x) => fotoDoSal(x.id)).filter((n): n is NonNullable<typeof n> => n !== null);
+  return { ok: true, queimadas, resultados, figurinhas };
+}

@@ -39,6 +39,7 @@ const ACOES = {
   trocarUnidade: (a: unknown[]) => acoes.trocarUnidade(a[0]),
   lerPaginaMar: () => acoes.lerPaginaNovaMar(),
   queimarMar: () => acoes.queimarFrascoMar(),
+  queimarTodosMar: () => acoes.queimarTodosMar(),
 } as const;
 
 /**
